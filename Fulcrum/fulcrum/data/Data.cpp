@@ -495,13 +495,15 @@ namespace fulcrum::data
 
         for (const auto& split : filesystem::directory_iterator(root))
         {
-            Dataset result = make_dataset(split.path().string(), classes, resize, size);
-            if (split.path().string() == "train")
-                splits.train = result;
-            else if (split.path().string() == "test")
-                splits.test = result;
+            if (!split.is_directory())
+                continue;
+
+            if (split.path().filename().string() == "train")
+                splits.train = make_dataset(split.path().string(), classes, resize, size);
+            else if (split.path().filename().string() == "test")
+                splits.test = make_dataset(split.path().string(), classes, resize, size);
             else
-                splits.val = result;
+                splits.val = make_dataset(split.path().string(), classes, resize, size);
         }
 
         return splits;
