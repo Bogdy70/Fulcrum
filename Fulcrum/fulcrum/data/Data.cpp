@@ -475,4 +475,35 @@ namespace fulcrum::data
 
         return splits;
     }
+
+    DatasetSplits make_and_split(const cv::String& path, const vector<string>& classes, bool resize, int size)
+    {
+        filesystem::path root = path;
+        CPUTensor X_train;
+        CPUTensor X_test;
+        CPUTensor X_val;
+
+        CPUTensor y_train;
+        CPUTensor y_test;
+        CPUTensor y_val;
+
+        Dataset train_data(X_train, y_train);
+        Dataset test_data(X_test, y_test);
+        Dataset val_data(X_val, y_val);
+
+        DatasetSplits splits(train_data, test_data, val_data);
+
+        for (const auto& split : filesystem::directory_iterator(root))
+        {
+            Dataset result = make_dataset(split.path().string(), classes, resize, size);
+            if (split.path().string() == "train")
+                splits.train = result;
+            else if (split.path().string() == "test")
+                splits.test = result;
+            else
+                splits.val = result;
+        }
+
+        return splits;
+    }
 }

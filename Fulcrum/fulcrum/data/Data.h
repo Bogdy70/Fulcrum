@@ -109,4 +109,6 @@ namespace fulcrum::data
 	Dataset make_dataset(const cv::String& path, const vector<string>& classes, bool resize = true, int size = 128);
 
 	DatasetSplits train_test_val_split(const Dataset& dataset, float test = 0.1f, float val = 0.2f, bool shuffle = true, int seed = 42);
+
+	DatasetSplits make_and_split(const cv::String& path, const vector<string>& classes, bool resize = true, int size = 128);
 }
