@@ -502,8 +502,10 @@ namespace fulcrum::data
                 splits.train = make_dataset(split.path().string(), classes, resize, size);
             else if (split.path().filename().string() == "test")
                 splits.test = make_dataset(split.path().string(), classes, resize, size);
-            else
+            else if (split.path().filename().string() == "val")
                 splits.val = make_dataset(split.path().string(), classes, resize, size);
+            else
+                throw runtime_error("Invalid folder name!");
         }
 
         return splits;
