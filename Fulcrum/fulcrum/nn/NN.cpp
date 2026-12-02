@@ -277,12 +277,11 @@ namespace fulcrum::nn
         return grads;
     }
 
-    Parameters train(const Tensor& X_train,
+    NN_model& train(NN_model& model,
+        const Tensor& X_train,
         const Tensor& X_test,
         const Tensor& y_train,
         const Tensor& y_test,
-        const vector<int>& dim_list,
-        const string& activation,
         const float lr,
         const int epochs,
         const int viewing_rate,
@@ -293,9 +292,6 @@ namespace fulcrum::nn
         const float lambda_l1,
         const float lambda_l2)
     {
-        Parameters params = init_params(dim_list);
-        AdamState state(params);
-
         auto start_time = std::chrono::high_resolution_clock::now();
 
         for (int epoch = 0; epoch <= epochs; epoch++)
@@ -304,15 +300,15 @@ namespace fulcrum::nn
             {
                 cudaDeviceSynchronize();
 
-                Forward train_eval_cache = forward_pass(params, X_train, activation);
-                Forward frd_cache_test = forward_pass(params, X_test, activation);
+                Forward train_eval_cache = forward_pass(model.params, X_train, model.activ);
+                Forward frd_cache_test = forward_pass(model.params, X_test, model.activ);
 
-                float train_objective = cost(y_train, train_eval_cache.A[size(dim_list) - 1], params, lambda_l1, lambda_l2);
-                float train_cost = cost(y_train, train_eval_cache.A[size(dim_list) - 1], params);
-                float train_acc = accuracy(y_train, train_eval_cache.A[size(dim_list) - 1]);
+                float train_objective = cost(y_train, train_eval_cache.A[size(model.dim_list) - 1], model.params, lambda_l1, lambda_l2);
+                float train_cost = cost(y_train, train_eval_cache.A[size(model.dim_list) - 1], model.params);
+                float train_acc = accuracy(y_train, train_eval_cache.A[size(model.dim_list) - 1]);
 
-                float test_cost = cost(y_test, frd_cache_test.A[size(dim_list) - 1], params);
-                float test_acc = accuracy(y_test, frd_cache_test.A[size(dim_list) - 1]);
+                float test_cost = cost(y_test, frd_cache_test.A[size(model.dim_list) - 1], model.params);
+                float test_acc = accuracy(y_test, frd_cache_test.A[size(model.dim_list) - 1]);
 
                 auto current_time = std::chrono::high_resolution_clock::now();
                 std::chrono::duration<double> elapsed = current_time - start_time;
@@ -323,13 +319,13 @@ namespace fulcrum::nn
             if (epoch == epochs)
                 break;
 
-            Forward frd_cache = forward_pass(params, X_train, activation, dropout);
-            Backward grads = backpropagation(frd_cache, params, y_train, activation, dropout, lambda_l1, lambda_l2);
+            Forward frd_cache = forward_pass(model.params, X_train, model.activ, dropout);
+            Backward grads = backpropagation(frd_cache, model.params, y_train, model.activ, dropout, lambda_l1, lambda_l2);
             //optimizer(params, grads, lr);
-            adam(params, grads, state, lr, beta1, beta2, eps);
+            adam(model.params, grads, model.state, lr, beta1, beta2, eps);
         }
 
-        return params;
+        return model;
     }
 
     CNN_model& train_cnn(CNN_model& model,

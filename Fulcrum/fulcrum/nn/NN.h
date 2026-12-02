@@ -95,6 +95,18 @@ namespace fulcrum::nn
         CNN_model(Parameters& prm, const vector<convStats>& cv, const vector<MaxPoolStats>& mx, const string& act, AdamState& stt) : params(move(prm)), cv_stats(cv), mx_stats(mx), activ(act), state(move(stt)) {}
     };
 
+    struct NN_model
+    {
+        Parameters params;
+        vector<int> dim_list;
+        string activ;
+        AdamState state;
+
+        NN_model(Parameters& prm, const vector<int>& dim_list, const string& act): params(move(prm)), dim_list(dim_list), activ(act), state(params) {}
+
+        NN_model(Parameters& prm, const vector<int>& dim_list, const string& act, AdamState& stt): params(move(prm)), dim_list(dim_list), activ(act), state(move(stt)) {}
+    };
+
     float cost(const Tensor& Y, const Tensor& pred, const Parameters& params, const float lambda_l1 = 0.0f, const float lambda_l2 = 0.0f);
 
     float accuracy(const Tensor& Y, const Tensor& pred);
@@ -111,12 +123,11 @@ namespace fulcrum::nn
 
     Backward conv_bckprop(const Forward& frd_cache, const Parameters& params, const Tensor& Y, const vector<convStats>& cv_stats, const vector<MaxPoolStats>& mx_stats, const string activation, float dropout = 0.0f, float lambda_l1 = 0.0f, float lambda_l2 = 0.0f);
 
-    Parameters train(const Tensor& X_train,
+    NN_model& train(NN_model& model,
+        const Tensor& X_train,
         const Tensor& X_test,
         const Tensor& y_train,
         const Tensor& y_test,
-        const vector<int>& dim_list,
-        const string& activation,
         const float lr,
         const int epochs,
         const int viewing_rate,
