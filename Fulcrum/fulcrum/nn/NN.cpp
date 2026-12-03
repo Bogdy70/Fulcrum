@@ -617,7 +617,7 @@ namespace fulcrum::nn
     {
         AdamState newstate(params);
 
-        for (int i = 0; i < params.W.size(); i++)
+        for (int i = 1; i < params.W.size(); i++)
         {
             newstate.SdW[i] = state.SdW[i].clone();
             newstate.SdB[i] = state.SdB[i].clone();
