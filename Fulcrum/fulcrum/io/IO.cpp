@@ -323,7 +323,7 @@ namespace fulcrum::io
 
         mout.write(reinterpret_cast<const char*>(&nr_layers), sizeof(nr_layers));
 
-        mout.write(reinterpret_cast<const char*>(model.dim_list.data()), nr_layers * sizeof(convStats));
+        mout.write(reinterpret_cast<const char*>(model.dim_list.data()), nr_layers * sizeof(int));
 
         uint32_t activ_length = model.activ.size();
 
@@ -484,7 +484,7 @@ namespace fulcrum::io
 
         vector<int> load_dim_list(load_layer_nr);
 
-        if (!(min.read(reinterpret_cast<char*>(load_dim_list.data()), load_layer_nr * sizeof(convStats))))
+        if (!(min.read(reinterpret_cast<char*>(load_dim_list.data()), load_layer_nr * sizeof(int))))
             throw runtime_error("Unable to read conv stats!");
 
         uint32_t activ_length = 0;

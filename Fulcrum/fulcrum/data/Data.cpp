@@ -44,7 +44,7 @@ namespace fulcrum::data
 
             for (int f = 0; f < features; f++)
             {
-                for (int b = batch_size * index; b < (batch_size * index) * save_batch_size; b++)
+                for (int b = batch_size * index; b < (batch_size * index) + save_batch_size; b++)
                 {
                     int other_idx = f * nr_samples() + b;
                     int save_idx = f * save_batch_size + (b - index * batch_size);
@@ -113,7 +113,7 @@ namespace fulcrum::data
 
             for (int f = 0; f < features; f++)
             {
-                for (int b = batch_size * index; b < (batch_size * index) * save_batch_size; b++)
+                for (int b = batch_size * index; b < (batch_size * index) + save_batch_size; b++)
                 {
                     int other_idx = f * nr_samples() + b;
                     int save_idx = f * save_batch_size + (b - index * batch_size);
