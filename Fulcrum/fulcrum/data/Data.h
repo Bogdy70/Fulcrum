@@ -35,7 +35,7 @@ namespace fulcrum::data
 
 		DataLoader(const CPUTensor& X, const CPUTensor& y, int batch_size = 32)
 		{
-			if (X.dim() != 4)
+			if (X.dim() > 4 || X.dim() < 2 || X.dim() == 3)
 				throw runtime_error("Samples dataset must be 4 dimensional!");
 
 			if (y.dim() != 2)
@@ -48,7 +48,7 @@ namespace fulcrum::data
 
 		DataLoader(const Dataset& data, int batch_size = 32)
 		{
-			if (data.samples.dim() != 4)
+			if (data.samples.dim() > 4 || data.samples.dim() < 2 || data.samples.dim() == 3)
 				throw runtime_error("Dataset samples must be 4 dimensional!");
 
 			if (data.labels.dim() != 2)
@@ -98,6 +98,9 @@ namespace fulcrum::data
 
 		Iterator begin() { return { 0, this }; }
 		Iterator end() { return { size(), this }; }
+
+		//const Iterator begin() { return { 0, this }; };
+		//const Iterator end() { return { size(), this }; };
 	};
 
 	void printMnistImage(const CPUTensor& img, int sample_idx);

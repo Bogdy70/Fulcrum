@@ -23,6 +23,8 @@ namespace fulcrum::io
 
 	Parameters load_model(const filesystem::path& path);
 
+	void save_nn(const NN_model& model, const filesystem::path& path, bool save_adam = false);
+
 	void save_cnn(const CNN_model& model, const filesystem::path& path, bool save_adam = false);
 
 	CNN_model load_cnn(const filesystem::path& path, bool restore_adam = false);

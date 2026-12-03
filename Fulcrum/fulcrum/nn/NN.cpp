@@ -278,52 +278,163 @@ namespace fulcrum::nn
     }
 
     NN_model& train(NN_model& model,
-        const Tensor& X_train,
-        const Tensor& X_test,
-        const Tensor& y_train,
-        const Tensor& y_test,
-        const float lr,
-        const int epochs,
-        const int viewing_rate,
-        const float beta1,
-        const float beta2,
-        const float eps,
-        const float dropout,
-        const float lambda_l1,
-        const float lambda_l2)
+        DataLoader& train_data,
+        DataLoader& test_data,
+        float lr,
+        int epochs,
+        int viewing_rate,
+        float dropout,
+        float lambda_l1,
+        float lambda_l2,
+        bool restore_best,
+        bool restore_meaningful,
+        float min_delta,
+        bool early_stopping,
+        int patience,
+        int min_epochs,
+        float target_loss,
+        float target_tolerance,
+        float beta1,
+        float beta2,
+        float eps)
     {
-        auto start_time = std::chrono::high_resolution_clock::now();
+        auto start_time = chrono::high_resolution_clock::now();
+
+        if (early_stopping != 0)
+        {
+            if (min_epochs > epochs)
+                throw runtime_error("The minimum nimber of epochs cannot be higher than the maximum number!");
+
+            if (restore_best != 0 && restore_meaningful != 0)
+                throw runtime_error("Only one restore option can be selected!");
+        }
+
+        float train_cost_sum = 0.0f;
+        float train_accuracy_sum = 0.0f;
+        float train_objective_sum = 0.0f;
+        float test_cost_sum = 0.0f;
+        float test_accuracy_sum = 0.0f;
+        int total_train_nr = train_data.nr_samples();
+        int total_test_nr = test_data.nr_samples();
+        float reference_cost = numeric_limits<float>::infinity();
+        float reference_cost_best = numeric_limits<float>::infinity();
+        Parameters best_params(model.params.W.size());
+        int counter = 0;
+        bool snapshot = false;
 
         for (int epoch = 0; epoch <= epochs; epoch++)
         {
-            if (epoch % viewing_rate == 0)
+            test_cost_sum = 0.0f;
+            test_accuracy_sum = 0.0f;
+            train_objective_sum = 0.0f;
+            train_cost_sum = 0.0f;
+            train_accuracy_sum = 0.0f;
+
+            if (epoch > 0)
             {
-                cudaDeviceSynchronize();
+                for (auto [sample_cpu, label_cpu] : train_data)
+                {
+                    Tensor sample = sample_cpu.toCUDA();
+                    Tensor label = label_cpu.toCUDA();
 
-                Forward train_eval_cache = forward_pass(model.params, X_train, model.activ);
-                Forward frd_cache_test = forward_pass(model.params, X_test, model.activ);
+                    Forward train_frd_cache = forward_pass(model.params, sample, model.activ, dropout);
 
-                float train_objective = cost(y_train, train_eval_cache.A[size(model.dim_list) - 1], model.params, lambda_l1, lambda_l2);
-                float train_cost = cost(y_train, train_eval_cache.A[size(model.dim_list) - 1], model.params);
-                float train_acc = accuracy(y_train, train_eval_cache.A[size(model.dim_list) - 1]);
+                    if (epoch % viewing_rate == 0 || epoch == epochs)
+                    {
+                        cudaDeviceSynchronize();
 
-                float test_cost = cost(y_test, frd_cache_test.A[size(model.dim_list) - 1], model.params);
-                float test_acc = accuracy(y_test, frd_cache_test.A[size(model.dim_list) - 1]);
+                        int n = label.getShape()[1];
 
-                auto current_time = std::chrono::high_resolution_clock::now();
-                std::chrono::duration<double> elapsed = current_time - start_time;
+                        float train_objective = cost(label, train_frd_cache.A[size(model.params.W) - 1], model.params, lambda_l1, lambda_l2);
+                        float train_cost = cost(label, train_frd_cache.A[size(model.params.W) - 1], model.params);
+                        float train_accuracy = accuracy(label, train_frd_cache.A[size(model.params.W) - 1]);
 
-                cout << "Epoch: " << epoch << " || Train objective: " << train_objective << " || Train loss : " << train_cost << " || Test loss : " << test_cost << " || Train accuracy : " << train_acc * 100.0f << " % || Test accuracy : " << test_acc * 100.0f << " % || Time : " << elapsed.count() << " sec\n";
+                        train_objective_sum += train_objective * n;
+                        train_cost_sum += train_cost * n;
+                        train_accuracy_sum += train_accuracy * n;
+                    }
+
+                    Backward nn_grads = backpropagation(train_frd_cache, model.params, label, model.activ, dropout, lambda_l1, lambda_l2);
+                    adam(model.params, nn_grads, model.state, lr, beta1, beta2, eps);
+                }
             }
 
-            if (epoch == epochs)
-                break;
+            if (epoch % viewing_rate == 0 || epoch == epochs || restore_best != 0 || early_stopping != 0)
+            {
+                for (auto [sample_cpu, label_cpu] : test_data)
+                {
+                    Tensor sample = sample_cpu.toCUDA();
+                    Tensor label = label_cpu.toCUDA();
 
-            Forward frd_cache = forward_pass(model.params, X_train, model.activ, dropout);
-            Backward grads = backpropagation(frd_cache, model.params, y_train, model.activ, dropout, lambda_l1, lambda_l2);
-            //optimizer(params, grads, lr);
-            adam(model.params, grads, model.state, lr, beta1, beta2, eps);
+                    cudaDeviceSynchronize();
+
+                    int n = label.getShape()[1];
+
+                    Forward test_frd_cache = forward_pass(model.params, sample, model.activ, dropout);
+
+                    float test_cost = cost(label, test_frd_cache.A[size(model.params.W) - 1], model.params);
+                    float test_accuracy = accuracy(label, test_frd_cache.A[size(model.params.W) - 1]);
+
+                    test_cost_sum += test_cost * n;
+                    test_accuracy_sum += test_accuracy * n;
+                }
+            }
+
+            float test_cost_total = test_cost_sum / total_test_nr;
+
+            if (restore_best != 0 || early_stopping != 0)
+            {
+                if (restore_best != 0 && target_loss == 0 && test_cost_total <= reference_cost_best)
+                {
+                    reference_cost_best = test_cost_total;
+                    best_params = clone_params(model.params);
+                    snapshot = true;
+                }
+                if (early_stopping != 0 && epoch >= min_epochs)
+                {
+                    if (target_loss != 0)
+                    {
+                        if (test_cost_total <= target_loss + target_tolerance)
+                            break;
+                    }
+                    else
+                    {
+                        if (test_cost_total < reference_cost - min_delta)
+                        {
+                            counter = 0;
+                            reference_cost = test_cost_total;
+                            if (restore_meaningful != 0)
+                            {
+                                best_params = clone_params(model.params);
+                                snapshot = true;
+                            }
+                        }
+                        else
+                        {
+                            counter++;
+                            if (counter >= patience)
+                            {
+                                cout << "Epoch: " << epoch << " || Cost: " << test_cost_total << " || Ref: " << reference_cost << " || Counter: " << counter << "\n";
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            auto current_time = chrono::high_resolution_clock::now();
+            chrono::duration<double> time = current_time - start_time;
+
+            if (epoch == 0)
+                cout << "Epoch: " << epoch << " || Test cost: " << test_cost_sum / total_test_nr << " || Test acc: " << test_accuracy_sum / total_test_nr * 100.0f << " % || Time: " << time.count() << " sec\n";
+            else
+            {
+                if (epoch % viewing_rate == 0 || epoch == epochs)
+                    cout << "Epoch: " << epoch << " || Train objective: " << train_objective_sum / total_train_nr << " || Train cost: " << train_cost_sum / total_train_nr << " || Test cost: " << test_cost_sum / total_test_nr << " || Train acc: " << train_accuracy_sum / total_train_nr * 100.0f << " % || Test acc: " << test_accuracy_sum / total_test_nr * 100.0f << " % || Time: " << time.count() << " sec\n";
+            }
         }
+        if ((restore_best != 0 || restore_meaningful != 0) && snapshot != 0)
+            model.params = move(best_params);
 
         return model;
     }

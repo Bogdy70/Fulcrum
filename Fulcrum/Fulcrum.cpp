@@ -1378,9 +1378,9 @@ int main()
 
         cout << "\n\nFull model bytes function write + read test!\n\n";
 
-        save_cnn(cnn_model_test1, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/test3.bin");
+        save_cnn(cnn_model_test1, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/test3.fulcrum");
 
-        CNN_model load_model1 = load_cnn("C:/Users/ASUS/Downloads/Fulcrum_save_tests/test3.bin");
+        CNN_model load_model1 = load_cnn("C:/Users/ASUS/Downloads/Fulcrum_save_tests/test3.fulcrum");
 
         compare_cnn(cnn_model_test1, load_model1);
 
@@ -1454,7 +1454,7 @@ int main()
         CPUTensor loaded_label({ 1, 1 });
         loaded_label = vector<float>{ 0 };
 
-        CNN_model jetson_model = load_cnn("C:/Users/ASUS/Downloads/Fulcrum_save_tests/jetson_model1.bin", true);
+        CNN_model jetson_model = load_cnn("C:/Users/ASUS/Downloads/Fulcrum_save_tests/jetson_model1.fulcrum", true);
         predict_cnn(jetson_model, loaded.toCUDA(), loaded_label.toCUDA(), 0);
         predict_cnn_custom(jetson_model, X_test_meteors.toCUDA(), 87);
         predict_cnn_custom(jetson_model, loaded2.toCUDA(), 0);
@@ -1464,7 +1464,7 @@ int main()
         save_cnn_image(X_test_cd, 37, "C:/Users/ASUS/Downloads/Fulcrum_pets_images/pet37.png");
         CPUTensor load_pet = load_img("C:/Users/ASUS/Downloads/Fulcrum_images_to_load/Dog3_pug.png");
         save_cnn_image(load_pet, 0, "C:/Users/ASUS/Downloads/Fulcrum_images_to_load/resized_dog3_pug.png");
-        CNN_model pets_model = load_cnn("C:/Users/ASUS/Downloads/Fulcrum_save_tests/pets_model1.bin", true);
+        CNN_model pets_model = load_cnn("C:/Users/ASUS/Downloads/Fulcrum_save_tests/pets_model1.fulcrum", true);
         predict_pet(pets_model, X_test_cd.toCUDA(), y_test_cd.toCUDA(), 37);
         predict_pet_custom(pets_model, X_test_cd.toCUDA(), 37);
         predict_pet_custom(pets_model, load_pet.toCUDA(), 0);
@@ -1587,7 +1587,7 @@ int main()
 
             cout << "Pets training time: " << elapsed.count() << " seconds\n";
 
-            save_cnn(pets_model1, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/pets_model1.bin", true);
+            save_cnn(pets_model1, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/pets_model1.fulcrum", true);
         }
 
 
@@ -1650,10 +1650,10 @@ int main()
 
             cout << "\n\n";
 
-            save_cnn(model_stopping, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/Jeston_test.bin", true);
+            save_cnn(model_stopping, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/Jeston_test.fulcrum", true);
         }
 
-        /*DataLoader train_loader_meteors(X_train_meteors, y_train_meteors);
+        DataLoader train_loader_meteors(X_train_meteors, y_train_meteors);
         DataLoader test_loader_meteors(X_val_meteors, y_val_meteors);
 
         {
@@ -1723,10 +1723,10 @@ int main()
 
             cout << "Test model cost: " << final_test_cost << "\n\n";
 
-            save_cnn(model_best, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/jetson_model1.bin", true);
+            save_cnn(model_best, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/jetson_model1.fulcrum", true);
         }
 
-        {
+        /*{
             cout << "Test1: all 0\n\n";
 
             start = chrono::high_resolution_clock::now();

@@ -11,11 +11,17 @@ namespace fulcrum::data
 {
     int DataLoader::size() const
     {
+        if (samples.dim() == 2)
+            return ceil(static_cast<float>(samples.getShape()[1]) / batch_size);
+
         return ceil(static_cast<float>(samples.getShape()[0]) / batch_size);
     }
 
     int DataLoader::nr_samples() const
     {
+        if (samples.dim() == 2)
+            return samples.getShape()[1];
+
         return samples.getShape()[0];
     }
 
@@ -28,32 +34,56 @@ namespace fulcrum::data
     {
         DataLoader::Batch batch;
 
-        int C = samples.getShape()[1];
-        int H = samples.getShape()[2];
-        int W = samples.getShape()[3];
-        int classes = labels.getShape()[0];
+        int save_batch_size = index == size() - 1 && static_cast<float>(nr_samples()) / batch_size - index != 0 ? nr_samples() - (index * batch_size) : batch_size;
 
-        int save_batch_size = index == size() - 1 && static_cast<float>(samples.getShape()[0]) / batch_size - index != 0 ? samples.getShape()[0] - (index * batch_size) : batch_size;
-
-        batch.sample = CPUTensor({ save_batch_size, C, H, W });
-        batch.label = CPUTensor({ classes, save_batch_size });
-
-        for (int b = batch_size * index; b < (batch_size * index) + save_batch_size; b++)
+        if (samples.dim() == 2 && labels.dim() == 2)
         {
-            for (int c = 0; c < C; c++)
-            {
-                for (int h = 0; h < H; h++)
-                {
-                    for (int w = 0; w < W; w++)
-                    {
-                        int other_idx = b * C * H * W + c * H * W + h * W + w;
-                        int save_idx = (b - index * batch_size) * C * H * W + c * H * W + h * W + w;
+            int features = samples.getShape()[0];
 
-                        batch.sample(save_idx) = samples(other_idx);
+            batch.sample = CPUTensor({ features, save_batch_size });
+
+            for (int f = 0; f < features; f++)
+            {
+                for (int b = batch_size * index; b < (batch_size * index) * save_batch_size; b++)
+                {
+                    int other_idx = f * nr_samples() + b;
+                    int save_idx = f * save_batch_size + (b - index * batch_size);
+
+                    batch.sample(save_idx) = samples(other_idx);
+                }
+            }
+        }
+        else if (samples.dim() == 4 && labels.dim() == 2)
+        {
+            int C = samples.getShape()[1];
+            int H = samples.getShape()[2];
+            int W = samples.getShape()[3];
+
+            batch.sample = CPUTensor({ save_batch_size, C, H, W });
+
+            for (int b = batch_size * index; b < (batch_size * index) + save_batch_size; b++)
+            {
+                for (int c = 0; c < C; c++)
+                {
+                    for (int h = 0; h < H; h++)
+                    {
+                        for (int w = 0; w < W; w++)
+                        {
+                            int other_idx = b * C * H * W + c * H * W + h * W + w;
+                            int save_idx = (b - index * batch_size) * C * H * W + c * H * W + h * W + w;
+
+                            batch.sample(save_idx) = samples(other_idx);
+                        }
                     }
                 }
             }
         }
+        else
+            throw runtime_error("Invalid dataloader samples or labels dimensions!");
+
+        int classes = labels.getShape()[0];
+        
+        batch.label = CPUTensor({ classes, save_batch_size });
 
         for (int cl = 0; cl < classes; cl++)
         {
@@ -73,32 +103,56 @@ namespace fulcrum::data
     {
         DataLoader::Batch batch;
 
-        int C = samples.getShape()[1];
-        int H = samples.getShape()[2];
-        int W = samples.getShape()[3];
-        int classes = labels.getShape()[0];
+        int save_batch_size = index == size() - 1 && static_cast<float>(nr_samples()) / batch_size - index != 0 ? nr_samples() - (index * batch_size) : batch_size;
 
-        int save_batch_size = index == size() - 1 && static_cast<float>(samples.getShape()[0]) / batch_size - index != 0 ? samples.getShape()[0] - (index * batch_size) : batch_size;
-
-        batch.sample = CPUTensor({ save_batch_size, C, H, W });
-        batch.label = CPUTensor({ classes, save_batch_size });
-
-        for (int b = batch_size * index; b < (batch_size * index) + save_batch_size; b++)
+        if (samples.dim() == 2 && labels.dim() == 2)
         {
-            for (int c = 0; c < C; c++)
-            {
-                for (int h = 0; h < H; h++)
-                {
-                    for (int w = 0; w < W; w++)
-                    {
-                        int other_idx = b * C * H * W + c * H * W + h * W + w;
-                        int save_idx = (b - index * batch_size) * C * H * W + c * H * W + h * W + w;
+            int features = samples.getShape()[0];
 
-                        batch.sample(save_idx) = samples(other_idx);
+            batch.sample = CPUTensor({ features, save_batch_size });
+
+            for (int f = 0; f < features; f++)
+            {
+                for (int b = batch_size * index; b < (batch_size * index) * save_batch_size; b++)
+                {
+                    int other_idx = f * nr_samples() + b;
+                    int save_idx = f * save_batch_size + (b - index * batch_size);
+
+                    batch.sample(save_idx) = samples(other_idx);
+                }
+            }
+        }
+        else if (samples.dim() == 4 && labels.dim() == 2)
+        {
+            int C = samples.getShape()[1];
+            int H = samples.getShape()[2];
+            int W = samples.getShape()[3];
+
+            batch.sample = CPUTensor({ save_batch_size, C, H, W });
+
+            for (int b = batch_size * index; b < (batch_size * index) + save_batch_size; b++)
+            {
+                for (int c = 0; c < C; c++)
+                {
+                    for (int h = 0; h < H; h++)
+                    {
+                        for (int w = 0; w < W; w++)
+                        {
+                            int other_idx = b * C * H * W + c * H * W + h * W + w;
+                            int save_idx = (b - index * batch_size) * C * H * W + c * H * W + h * W + w;
+
+                            batch.sample(save_idx) = samples(other_idx);
+                        }
                     }
                 }
             }
         }
+        else
+            throw runtime_error("Invalid dataloader samples or labels dimensions!");
+
+        int classes = labels.getShape()[0];
+
+        batch.label = CPUTensor({ classes, save_batch_size });
 
         for (int cl = 0; cl < classes; cl++)
         {

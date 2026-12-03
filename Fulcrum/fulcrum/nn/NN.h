@@ -82,6 +82,18 @@ namespace fulcrum::nn
         }
     };
 
+    struct NN_model
+    {
+        Parameters params;
+        vector<int> dim_list;
+        string activ;
+        AdamState state;
+
+        NN_model(Parameters& prm, const vector<int>& dim_list, const string& act) : params(move(prm)), dim_list(dim_list), activ(act), state(params) {}
+
+        NN_model(Parameters& prm, const vector<int>& dim_list, const string& act, AdamState& stt) : params(move(prm)), dim_list(dim_list), activ(act), state(move(stt)) {}
+    };
+
     struct CNN_model
     {
         Parameters params;
@@ -93,18 +105,6 @@ namespace fulcrum::nn
         CNN_model(Parameters& prm, const vector<convStats>& cv, const vector<MaxPoolStats>& mx, const string& act) : params(move(prm)), cv_stats(cv), mx_stats(mx), activ(act), state(params) {}
 
         CNN_model(Parameters& prm, const vector<convStats>& cv, const vector<MaxPoolStats>& mx, const string& act, AdamState& stt) : params(move(prm)), cv_stats(cv), mx_stats(mx), activ(act), state(move(stt)) {}
-    };
-
-    struct NN_model
-    {
-        Parameters params;
-        vector<int> dim_list;
-        string activ;
-        AdamState state;
-
-        NN_model(Parameters& prm, const vector<int>& dim_list, const string& act): params(move(prm)), dim_list(dim_list), activ(act), state(params) {}
-
-        NN_model(Parameters& prm, const vector<int>& dim_list, const string& act, AdamState& stt): params(move(prm)), dim_list(dim_list), activ(act), state(move(stt)) {}
     };
 
     float cost(const Tensor& Y, const Tensor& pred, const Parameters& params, const float lambda_l1 = 0.0f, const float lambda_l2 = 0.0f);
@@ -124,19 +124,25 @@ namespace fulcrum::nn
     Backward conv_bckprop(const Forward& frd_cache, const Parameters& params, const Tensor& Y, const vector<convStats>& cv_stats, const vector<MaxPoolStats>& mx_stats, const string activation, float dropout = 0.0f, float lambda_l1 = 0.0f, float lambda_l2 = 0.0f);
 
     NN_model& train(NN_model& model,
-        const Tensor& X_train,
-        const Tensor& X_test,
-        const Tensor& y_train,
-        const Tensor& y_test,
-        const float lr,
-        const int epochs,
-        const int viewing_rate,
-        const float beta1 = 0.9f,
-        const float beta2 = 0.999f,
-        const float eps = 1e-8f,
-        const float dropout = 0.0f,
-        const float lambda_l1 = 0.0f,
-        const float lambda_l2 = 0.0f);
+        DataLoader& train_data,
+        DataLoader& test_data,
+        float lr,
+        int epochs,
+        int viewing_rate,
+        float dropout = 0.0f,
+        float lambda_l1 = 0.0f,
+        float lambda_l2 = 0.0f,
+        bool restore_best = false,
+        bool restore_meaningful = false,
+        float min_delta = 0.01f,
+        bool early_stopping = false,
+        int patience = 3,
+        int min_epochs = 10,
+        float target_loss = 0.0f,
+        float target_tolerance = 0.0f,
+        float beta1 = 0.9f,
+        float beta2 = 0.999f,
+        float eps = 1e-8f);
 
     CNN_model& train_cnn(CNN_model& model,
         data::DataLoader& train_data,

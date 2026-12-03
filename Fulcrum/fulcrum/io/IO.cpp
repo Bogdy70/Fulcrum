@@ -273,14 +273,41 @@ namespace fulcrum::io
         return params;
     }
 
-    void save_cnn(const CNN_model& model, const filesystem::path& path, bool save_adam)
+    void save_nn(const NN_model& model, const filesystem::path& path, bool save_adam)
     {
+        if (path.extension() != ".fulcrum")
+            throw runtime_error("Expected a .fulcrum file, but got " + path.string());
+
         ofstream mout(path, ios::binary | ios::trunc);
 
         if (!mout)
             throw runtime_error("Unable to open write file!");
 
-        const char magic[4] = { 'F', 'L', 'C', 'T' };
+        const char magic[4] = { 'F', 'L', 'C', 'M' };
+        float v = 0.01f;
+        int dtype = model.params.W[1].getDataType() == DataType::float32 ? 0 : 1;
+        int dim = model.params.W.size();
+
+        mout.write(magic, sizeof(magic));
+
+        mout.write(reinterpret_cast<const char*>(&v), sizeof(v));
+
+        mout.write(reinterpret_cast<const char*>(&dtype), sizeof(dtype));
+
+        mout.write(reinterpret_cast<const char*>(&dim), sizeof(dim));
+    }
+
+    void save_cnn(const CNN_model& model, const filesystem::path& path, bool save_adam)
+    {
+        if (path.extension() != ".fulcrum")
+            throw runtime_error("Expected a .fulcrum file, but got " + path.string());
+
+        ofstream mout(path, ios::binary | ios::trunc);
+
+        if (!mout)
+            throw runtime_error("Unable to open write file!");
+
+        const char magic[4] = { 'F', 'L', 'C', 'M' };
         float v = 0.01f;
         int dtype = model.params.W[1].getDataType() == DataType::float32 ? 0 : 1;
         int dim = model.params.W.size();
@@ -380,12 +407,15 @@ namespace fulcrum::io
 
     CNN_model load_cnn(const filesystem::path& path, bool restore_adam)
     {
+        if (path.extension() != ".fulcrum")
+            throw runtime_error("Expected a .fulcrum file, but got " + path.string());
+
         ifstream min(path, ios::binary);
 
         if (!min)
             throw runtime_error("Unable to open read file!");
 
-        const char magic[4] = { 'F', 'L', 'C', 'T' };
+        const char magic[4] = { 'F', 'L', 'C', 'M' };
         char load_magic[4] = { 0 };
 
         if (!(min.read(load_magic, sizeof(load_magic))))
