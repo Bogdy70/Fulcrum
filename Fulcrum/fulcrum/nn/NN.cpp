@@ -370,7 +370,7 @@ namespace fulcrum::nn
 
                     int n = label.getShape()[1];
 
-                    Forward test_frd_cache = forward_pass(model.params, sample, model.activ, dropout);
+                    Forward test_frd_cache = forward_pass(model.params, sample, model.activ);
 
                     float test_cost = cost(label, test_frd_cache.A[size(model.params.W) - 1], model.params);
                     float test_accuracy = accuracy(label, test_frd_cache.A[size(model.params.W) - 1]);

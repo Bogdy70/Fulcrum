@@ -283,7 +283,7 @@ namespace fulcrum::io
         if (!mout)
             throw runtime_error("Unable to open write file!");
 
-        const char magic[4] = { 'F', 'L', 'C', 'M' };
+        const char magic[4] = { 'F', 'L', 'C', 'N' };
         float v = 0.01f;
         int dtype = model.params.W[1].getDataType() == DataType::float32 ? 0 : 1;
         int dim = model.params.W.size();
@@ -389,7 +389,7 @@ namespace fulcrum::io
         if (!min)
             throw runtime_error("Unable to open read file!");
 
-        const char magic[4] = { 'F', 'L', 'C', 'M' };
+        const char magic[4] = { 'F', 'L', 'C', 'N' };
         char load_magic[4] = { 0 };
 
         if (!(min.read(load_magic, sizeof(load_magic))))
