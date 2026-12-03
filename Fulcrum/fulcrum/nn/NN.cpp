@@ -277,7 +277,7 @@ namespace fulcrum::nn
         return grads;
     }
 
-    NN_model& train(NN_model& model,
+    NN_model& train_nn(NN_model& model,
         DataLoader& train_data,
         DataLoader& test_data,
         float lr,
@@ -319,6 +319,7 @@ namespace fulcrum::nn
         float reference_cost = numeric_limits<float>::infinity();
         float reference_cost_best = numeric_limits<float>::infinity();
         Parameters best_params(model.params.W.size());
+        AdamState best_adam(best_params);
         int counter = 0;
         bool snapshot = false;
 
@@ -388,6 +389,7 @@ namespace fulcrum::nn
                 {
                     reference_cost_best = test_cost_total;
                     best_params = clone_params(model.params);
+                    best_adam = clone_adam(model.state, best_params);
                     snapshot = true;
                 }
                 if (early_stopping != 0 && epoch >= min_epochs)
@@ -406,6 +408,7 @@ namespace fulcrum::nn
                             if (restore_meaningful != 0)
                             {
                                 best_params = clone_params(model.params);
+                                best_adam = clone_adam(model.state, best_params);
                                 snapshot = true;
                             }
                         }
@@ -434,7 +437,10 @@ namespace fulcrum::nn
             }
         }
         if ((restore_best != 0 || restore_meaningful != 0) && snapshot != 0)
+        {
             model.params = move(best_params);
+            model.state = move(best_adam);
+        }
 
         return model;
     }
@@ -481,6 +487,7 @@ namespace fulcrum::nn
         float reference_cost = numeric_limits<float>::infinity();
         float reference_cost_best = numeric_limits<float>::infinity();
         Parameters best_params(model.params.W.size());
+        AdamState best_adam(best_params);
         int counter = 0;
         bool snapshot = false;
 
@@ -550,6 +557,7 @@ namespace fulcrum::nn
                 {
                     reference_cost_best = test_cost_total;
                     best_params = clone_params(model.params);
+                    best_adam = clone_adam(model.state, best_params);
                     snapshot = true;
                 }
                 if (early_stopping != 0 && epoch >= min_epochs)
@@ -568,6 +576,7 @@ namespace fulcrum::nn
                             if (restore_meaningful != 0)
                             {
                                 best_params = clone_params(model.params);
+                                best_adam = clone_adam(model.state, best_params);
                                 snapshot = true;
                             }
                         }
@@ -596,9 +605,28 @@ namespace fulcrum::nn
             }
         }
         if ((restore_best != 0 || restore_meaningful != 0) && snapshot != 0)
+        {
             model.params = move(best_params);
+            model.state = move(best_adam);
+        }   
 
         return model;
+    }
+
+    AdamState clone_adam(const AdamState& state, const Parameters& params)
+    {
+        AdamState newstate(params);
+
+        for (int i = 0; i < params.W.size(); i++)
+        {
+            newstate.SdW[i] = state.SdW[i].clone();
+            newstate.SdB[i] = state.SdB[i].clone();
+            newstate.VdW[i] = state.VdW[i].clone();
+            newstate.VdB[i] = state.VdB[i].clone();
+        }
+        newstate.t = state.t;
+
+        return newstate;
     }
 
     Parameters clone_params(const Parameters& params)

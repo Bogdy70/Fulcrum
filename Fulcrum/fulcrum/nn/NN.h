@@ -123,7 +123,7 @@ namespace fulcrum::nn
 
     Backward conv_bckprop(const Forward& frd_cache, const Parameters& params, const Tensor& Y, const vector<convStats>& cv_stats, const vector<MaxPoolStats>& mx_stats, const string activation, float dropout = 0.0f, float lambda_l1 = 0.0f, float lambda_l2 = 0.0f);
 
-    NN_model& train(NN_model& model,
+    NN_model& train_nn(NN_model& model,
         DataLoader& train_data,
         DataLoader& test_data,
         float lr,
@@ -164,6 +164,8 @@ namespace fulcrum::nn
         float beta1 = 0.9f,
         float beta2 = 0.999f,
         float eps = 1e-8f);
+
+    AdamState clone_adam(const AdamState& state, const Parameters& params);
 
     Parameters clone_params(const Parameters& params);
 
