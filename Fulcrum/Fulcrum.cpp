@@ -1523,6 +1523,41 @@ int main()
         //dataset2.labels.print_dims();
         //dataset2.labels.print();
 
+        cout << "\n\nLoading more images test\n\n";
+
+        CPUTensor more_imgs = load_imgs("C:/Users/ASUS/Downloads/ASI_Images");
+
+        more_imgs.print_dims();
+
+        DataLoader loader_imgs(more_imgs, 1);
+
+        int i = 0;
+
+        string path = "C:/Users/ASUS/Downloads/ASI_Images_resized/Img" + to_string(i) + ".png";
+
+        cout << path;
+
+        for (auto [sample, label] : loader_imgs)
+        {
+            i++;
+            string path = "C:/Users/ASUS/Downloads/ASI_Images_resized/Img" + to_string(i) + ".png";
+            save_cnn_image(sample, 0, path);
+        }
+
+        cout << "\n\nMultiple prediction test\n\n";
+
+        CPUTensor pets_imgs = load_imgs("C:/Users/ASUS/Downloads/Pets_imgs_predict");
+
+        DataLoader pets_imgs_loader(pets_imgs, 1);
+
+        cout << pets_imgs_loader.nr_samples() << pets_imgs_loader.samples.getShape()[1] << pets_imgs_loader.samples.getShape()[2] << pets_imgs_loader.samples.getShape()[3];
+
+        CPUTensor predictions = predict_cnn_custom(pets_model, pets_imgs_loader);
+
+        predictions.print_dims();
+        cout << "\n";
+        predictions.print();
+
 
         cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
 

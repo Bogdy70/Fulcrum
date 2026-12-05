@@ -36,6 +36,8 @@ namespace fulcrum::io
 		int imgIdx,
 		const std::filesystem::path& path);
 
+	CPUTensor load_imgs(const cv::String& path, bool resize = true, int size = 128);
+
 	CPUTensor load_img(const cv::String& path, bool resize = true, int size = 128);
 
 	CPUTensor loadMatrixBin(const std::string& filepath, int rows, int cols);

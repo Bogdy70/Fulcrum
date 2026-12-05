@@ -33,19 +33,6 @@ namespace fulcrum::data
 		CPUTensor labels;
 		int batch_size;
 
-		DataLoader(const CPUTensor& X, const CPUTensor& y, int batch_size = 32)
-		{
-			if (X.dim() > 4 || X.dim() < 2 || X.dim() == 3)
-				throw runtime_error("Samples dataset must be 4 dimensional!");
-
-			if (y.dim() != 2)
-				throw runtime_error("Labels dataset must be 2 dimensional!");
-
-			this->samples = X;
-			this->labels = y;
-			this->batch_size = batch_size;
-		}
-
 		DataLoader(const Dataset& data, int batch_size = 32)
 		{
 			if (data.samples.dim() > 4 || data.samples.dim() < 2 || data.samples.dim() == 3)
@@ -56,6 +43,28 @@ namespace fulcrum::data
 
 			this->samples = data.samples;
 			this->labels = data.labels;
+			this->batch_size = batch_size;
+		}
+
+		DataLoader(const CPUTensor& X, const CPUTensor& y, int batch_size = 32)
+		{
+			if (X.dim() > 4 || X.dim() < 2 || X.dim() == 3)
+				throw runtime_error("Samples dataset must be 4 or 2 dimensional!");
+
+			if (y.dim() != 2)
+				throw runtime_error("Labels dataset must be 2 dimensional!");
+
+			this->samples = X;
+			this->labels = y;
+			this->batch_size = batch_size;
+		}
+
+		DataLoader(const CPUTensor& X, int batch_size = 32)
+		{
+			if (X.dim() > 4 || X.dim() < 2 || X.dim() == 3)
+				throw runtime_error("Samples dataset must be 4 or 2 dimensional!");
+
+			this->samples = X;
 			this->batch_size = batch_size;
 		}
 

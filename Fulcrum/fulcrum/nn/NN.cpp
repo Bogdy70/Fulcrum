@@ -765,6 +765,51 @@ namespace fulcrum::nn
         }
     }
 
+    CPUTensor predict_cnn_custom(const CNN_model& model, DataLoader& loader, bool type)
+    {
+        if (loader.samples.dim() != 4)
+            throw runtime_error("Samples must be 4 dimensional!");
+
+        vector<float> data;
+        vector<float> img_data;
+        CPUTensor result({ 1, loader.nr_samples() });
+
+        if (type)
+        {
+            for (auto [sample, label] : loader)
+            {
+                Forward frd_cache = conv_frdpass(model.params, sample.toCUDA(), model.cv_stats, model.mx_stats, model.activ);
+
+                int L = static_cast<int>(model.params.W.size());
+
+                bool type = frd_cache.A[L - 1].getShape()[0] < 1 ? 0 : 1;
+
+                img_data = Tensor::argmax(frd_cache.A[L - 1], 0, true).toCPU().getFloatVector();
+                data.insert(data.end(), img_data.begin(), img_data.end());
+            }
+            result = data;
+
+            return result;
+        }
+        else
+        {
+            for (auto [sample, label] : loader)
+            {
+                Forward frd_cache = conv_frdpass(model.params, sample.toCUDA(), model.cv_stats, model.mx_stats, model.activ);
+
+                int L = static_cast<int>(model.params.W.size());
+
+                bool type = frd_cache.A[L - 1].getShape()[0] < 1 ? 0 : 1;
+
+                img_data = (frd_cache.A[L - 1] > 0.5f).toCPU().getFloatVector();
+                data.insert(data.end(), img_data.begin(), img_data.end());
+            }
+            result = data;
+
+            return result;
+        }
+    }
+
     void predict_pet(const CNN_model& model, const Tensor& X, const Tensor& y, int idx)
     {
         CPUTensor one_img = choose_img(X.toCPU(), idx);
