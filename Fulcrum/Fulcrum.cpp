@@ -1568,6 +1568,7 @@ int main()
                 cout << ", ";
         }
         cout << ")";
+        cout << "\n";
 
         vector<string> results = load_and_predict_with_labels(pets_model, "C:/Users/ASUS/Downloads/Pets_imgs_predict", { "cat", "dog" }, 0, 1);
 

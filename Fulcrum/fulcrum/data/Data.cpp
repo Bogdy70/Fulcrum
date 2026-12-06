@@ -583,7 +583,7 @@ namespace fulcrum::data
         return labels;
     }
 
-    vector<string> load_and_predict_with_labels(const CNN_model& model, const cv::String& path, const vector<string>& classes, bool type, int batch_size, bool resize, int size)
+    vector<string> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const cv::String& path, const vector<string>& classes, bool type, int batch_size, bool resize, int size)
     {
         CPUTensor imgs = io::load_imgs(path, resize, size);
 
