@@ -1353,7 +1353,7 @@ namespace fulcrum::io
         main_height = loaded.rows;
         main_width = loaded.cols;
 
-        for (int i = 1; i < paths.size(); i++)
+        for (int i = 0; i < paths.size(); i++)
         {
             cv::Mat loaded = cv::imread(paths[i].string(), cv::IMREAD_UNCHANGED);
 
