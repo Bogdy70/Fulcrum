@@ -123,4 +123,8 @@ namespace fulcrum::data
 	DatasetSplits train_test_val_split(const Dataset& dataset, float test = 0.1f, float val = 0.2f, bool shuffle = true, int seed = 42);
 
 	DatasetSplits make_and_split(const cv::String& path, const vector<string>& classes, bool resize = true, int size = 128);
+
+	vector<string> labels_from_indices(const CPUTensor& indices, const vector<string>& classes);
+
+	vector<string> load_and_predict_with_labels(const CNN_model& model, const cv::String& path, const vector<string>& classes, bool type = 0, int batch_size = 32, bool resize = true, int size = 128);
 }

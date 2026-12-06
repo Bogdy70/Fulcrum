@@ -570,4 +570,29 @@ namespace fulcrum::data
 
         return splits;
     }
+
+    vector<string> labels_from_indices(const CPUTensor& indices, const vector<string>& classes)
+    {
+        vector<string> labels;
+
+        for (int i = 0; i < indices.size(); i++)
+        {
+            labels.push_back(classes[indices(i)]);
+        }
+
+        return labels;
+    }
+
+    vector<string> load_and_predict_with_labels(const CNN_model& model, const cv::String& path, const vector<string>& classes, bool type, int batch_size, bool resize, int size)
+    {
+        CPUTensor imgs = io::load_imgs(path, resize, size);
+
+        DataLoader imgs_loader(imgs, batch_size);
+
+        CPUTensor predictions = predict_cnn_custom(model, imgs_loader, type);
+
+        vector<string> labels = labels_from_indices(predictions, classes);
+
+        return labels;
+    }
 }

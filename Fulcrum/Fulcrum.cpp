@@ -1554,9 +1554,32 @@ int main()
 
         CPUTensor predictions = predict_cnn_custom(pets_model, pets_imgs_loader);
 
+        vector<string> res_labels = labels_from_indices(predictions, { "cat", "dog" });
+
         predictions.print_dims();
         cout << "\n";
         predictions.print();
+        cout << "\n(";
+        for (int i = 0; i < res_labels.size(); i++)
+        {
+            cout << res_labels[i];
+
+            if (i != res_labels.size() - 1)
+                cout << ", ";
+        }
+        cout << ")";
+
+        vector<string> results = load_and_predict_with_labels(pets_model, "C:/Users/ASUS/Downloads/Pets_imgs_predict", { "cat", "dog" }, 0, 1);
+
+        cout << "\n(";
+        for (int i = 0; i < results.size(); i++)
+        {
+            cout << results[i];
+
+            if (i != results.size() - 1)
+                cout << ", ";
+        }
+        cout << ")";
 
 
         cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
