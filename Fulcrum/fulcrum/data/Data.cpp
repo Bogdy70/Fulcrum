@@ -583,9 +583,28 @@ namespace fulcrum::data
         return labels;
     }
 
-    vector<string> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const cv::String& path, const vector<string>& classes, bool type, int batch_size, bool resize, int size)
+    vector<filesystem::path> sorted_paths(const filesystem::path& path)
     {
-        CPUTensor imgs = io::load_imgs(path, resize, size);
+        vector<filesystem::path> paths;
+
+        for (const auto& img : filesystem::directory_iterator(path))
+        {
+            if (!(img.is_regular_file()))
+                continue;
+
+            paths.push_back(img);
+        }
+
+        sort(paths.begin(), paths.end());
+
+        return paths;
+    }
+
+    vector<ImgPred> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const filesystem::path& path, const vector<string>& classes, bool type, int batch_size, bool resize, int size)
+    {
+        vector<filesystem::path> paths = sorted_paths(path);
+
+        CPUTensor imgs = io::load_imgs(paths, resize, size);
 
         DataLoader imgs_loader(imgs, batch_size);
 
@@ -593,6 +612,16 @@ namespace fulcrum::data
 
         vector<string> labels = labels_from_indices(predictions, classes);
 
-        return labels;
+        if (paths.size() != labels.size())
+            throw runtime_error("Expected every image to have one label!");
+
+        vector<ImgPred> results(paths.size());
+
+        for (int i = 0; i < results.size(); i++)
+        {
+            results[i] = { paths[i], labels[i] };
+        }
+
+        return results;
     }
 }

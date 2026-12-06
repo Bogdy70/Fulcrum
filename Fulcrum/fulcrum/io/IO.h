@@ -36,7 +36,9 @@ namespace fulcrum::io
 		int imgIdx,
 		const std::filesystem::path& path);
 
-	CPUTensor load_imgs(const cv::String& path, bool resize = true, int size = 128);
+	CPUTensor load_imgs(const cv::String& folder_path, bool resize = true, int size = 128);
+
+	CPUTensor load_imgs(const vector<filesystem::path>& paths, bool resize = true, int size = 128);
 
 	CPUTensor load_img(const cv::String& path, bool resize = true, int size = 128);
 

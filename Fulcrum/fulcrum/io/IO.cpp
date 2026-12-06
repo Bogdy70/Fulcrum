@@ -1168,13 +1168,13 @@ namespace fulcrum::io
         }
     }
 
-    CPUTensor load_imgs(const cv::String& path, bool resize, int size)
+    CPUTensor load_imgs(const cv::String& folder_path, bool resize, int size)
     {
         if (size <= 0)
             throw runtime_error("Size cannot be negative!");
 
         std::cout << "File exists: "
-            << std::filesystem::exists(path) << '\n';
+            << std::filesystem::exists(folder_path) << '\n';
 
         int sample_counter = 0;
         vector<float> img_data;
@@ -1183,7 +1183,7 @@ namespace fulcrum::io
         int main_width = 0;
         int channels = 0;
 
-        for (const auto& img_path : filesystem::directory_iterator(path))
+        for (const auto& img_path : filesystem::directory_iterator(folder_path))
         {
             if (!(img_path.is_regular_file()))
                 continue;
@@ -1196,7 +1196,7 @@ namespace fulcrum::io
             break;
         }
 
-        for (const auto& img_path : filesystem::directory_iterator(path))
+        for (const auto& img_path : filesystem::directory_iterator(folder_path))
         {
             cv::Mat loaded = cv::imread(img_path.path().string(), cv::IMREAD_UNCHANGED);
 
@@ -1207,6 +1207,163 @@ namespace fulcrum::io
 
             if (loaded.empty())
                 throw runtime_error("Unable to read image at " + img_path.path().string());
+
+            if (resize)
+            {
+                if (loaded.rows < size || loaded.cols < size)
+                    throw runtime_error("Image size cannot be smaller than specified size!");
+
+                cv::Mat padded;
+                cv::Mat resized;
+                int height, width, gap;
+
+                if (loaded.cols > loaded.rows)
+                {
+                    height = lround(static_cast<double>(loaded.rows) / loaded.cols * size);
+                    cv::resize(loaded, resized, cv::Size(size, height), 0.0, 0.0, cv::INTER_LANCZOS4);
+
+                    gap = (size - height);
+                    cv::copyMakeBorder(resized, padded, gap - (gap / 2), gap / 2, 0, 0, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                }
+                else if (loaded.rows > loaded.cols)
+                {
+                    width = lround(static_cast<double>(loaded.cols) / loaded.rows * size);
+                    cv::resize(loaded, resized, cv::Size(width, size), 0.0, 0.0, cv::INTER_LANCZOS4);
+
+                    gap = (size - width);
+                    cv::copyMakeBorder(resized, padded, 0, 0, gap - (gap / 2), gap / 2, cv::BORDER_CONSTANT, cv::Scalar(0, 0, 0));
+                }
+                else
+                {
+                    cv::resize(loaded, padded, cv::Size(size, size), 0.0, 0.0, cv::INTER_LANCZOS4);
+                }
+
+                if (padded.channels() == 3)
+                {
+                    CPUTensor loaded_img({ 1, 3, size, size });
+
+                    for (int i = 0; i < padded.rows; i++)
+                    {
+                        for (int j = 0; j < padded.cols; j++)
+                        {
+                            cv::Vec3b pixel = padded.at<cv::Vec3b>(i, j);
+
+                            loaded_img(i * size + j) = pixel[2] / 255.0f;
+                            loaded_img(size * size + i * size + j) = pixel[1] / 255.0f;
+                            loaded_img(2 * size * size + i * size + j) = pixel[0] / 255.0f;
+                        }
+                    }
+
+                    img_data = loaded_img.getFloatVector();
+                    data.insert(data.end(), img_data.begin(), img_data.end());
+                }
+                else if (padded.channels() == 1)
+                {
+                    CPUTensor loaded_img({ 1, 1, size, size });
+
+                    cv::Mat src = padded.isContinuous() ? padded : padded.clone();
+
+                    vector<float> pixels;
+                    src.reshape(1, 1).convertTo(pixels, CV_32F, 1.0 / 255.0);
+
+                    loaded_img = pixels;
+
+                    img_data = loaded_img.getFloatVector();
+                    data.insert(data.end(), img_data.begin(), img_data.end());
+                }
+                else
+                    throw runtime_error("Channel count not supported! Use 1 or 3 channels.");
+            }
+            else
+            {
+                if (loaded.rows != main_height || loaded.cols != main_width)
+                    throw runtime_error("The folder must contain images with the same resolution!");
+
+                if (loaded.channels() == 3)
+                {
+                    CPUTensor loaded_img({ 1, 3, loaded.rows, loaded.cols });
+
+                    for (int i = 0; i < loaded.rows; i++)
+                    {
+                        for (int j = 0; j < loaded.cols; j++)
+                        {
+                            cv::Vec3b pixel = loaded.at<cv::Vec3b>(i, j);
+
+                            loaded_img(i * loaded.cols + j) = pixel[2] / 255.0f;
+                            loaded_img(loaded.rows * loaded.cols + i * loaded.cols + j) = pixel[1] / 255.0f;
+                            loaded_img(2 * loaded.rows * loaded.cols + i * loaded.cols + j) = pixel[0] / 255.0f;
+                        }
+                    }
+
+                    img_data = loaded_img.getFloatVector();
+                    data.insert(data.end(), img_data.begin(), img_data.end());
+                }
+                else if (loaded.channels() == 1)
+                {
+                    CPUTensor loaded_img({ 1, 1, loaded.rows, loaded.cols });
+
+                    cv::Mat src = loaded.isContinuous() ? loaded : loaded.clone();
+
+                    vector<float> pixels;
+                    src.reshape(1, 1).convertTo(pixels, CV_32F, 1.0 / 255.0);
+
+                    loaded_img = pixels;
+
+                    img_data = loaded_img.getFloatVector();
+                    data.insert(data.end(), img_data.begin(), img_data.end());
+                }
+                else
+                    throw runtime_error("Channel count not supported! Use 1 or 3 channels.");
+            }
+
+            sample_counter++;
+        }
+
+        if (resize)
+        {
+            CPUTensor result({ sample_counter, channels, size, size });
+            result = data;
+
+            return result;
+        }
+        else
+        {
+            CPUTensor result({ sample_counter, channels, main_height, main_width });
+            result = data;
+
+            return result;
+        }
+    }
+
+    CPUTensor load_imgs(const vector<filesystem::path>& paths, bool resize, int size)
+    {
+        if (size <= 0)
+            throw runtime_error("Size cannot be negative!");
+
+        int sample_counter = 0;
+        vector<float> img_data;
+        vector<float> data;
+        int main_height = 0;
+        int main_width = 0;
+        int channels = 0;
+
+        cv::Mat loaded = cv::imread(paths[0].string(), cv::IMREAD_UNCHANGED);
+
+        channels = loaded.channels();
+        main_height = loaded.rows;
+        main_width = loaded.cols;
+
+        for (int i = 1; i < paths.size(); i++)
+        {
+            cv::Mat loaded = cv::imread(paths[i].string(), cv::IMREAD_UNCHANGED);
+
+            if (loaded.channels() != channels)
+                throw runtime_error("The folder must contain images with the same number of channels!");
+
+            cout << "Channels: " << loaded.channels() << "\n";
+
+            if (loaded.empty())
+                throw runtime_error("Unable to read image at " + paths[i].string());
 
             if (resize)
             {

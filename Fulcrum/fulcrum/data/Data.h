@@ -3,6 +3,7 @@
 #include <fulcrum/CPUTensor.h>
 #include <fulcrum/Tensor.cuh>
 #include <opencv2/core.hpp>
+#include <filesystem>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
 #include <fstream>
@@ -14,6 +15,12 @@ namespace fulcrum::nn
 
 namespace fulcrum::data
 {
+	struct ImgPred
+	{
+		filesystem::path path;
+		string label;
+	};
+
 	struct Dataset
 	{
 		CPUTensor samples;
@@ -131,5 +138,7 @@ namespace fulcrum::data
 
 	vector<string> labels_from_indices(const CPUTensor& indices, const vector<string>& classes);
 
-	vector<string> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const cv::String& path, const vector<string>& classes, bool type = 0, int batch_size = 32, bool resize = true, int size = 128);
+	vector<filesystem::path> sorted_paths(const filesystem::path& path);
+
+	vector<ImgPred> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const filesystem::path& path, const vector<string>& classes, bool type = 0, int batch_size = 32, bool resize = true, int size = 128);
 }

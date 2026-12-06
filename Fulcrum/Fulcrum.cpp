@@ -1570,17 +1570,18 @@ int main()
         cout << ")";
         cout << "\n";
 
-        vector<string> results = load_and_predict_with_labels(pets_model, "C:/Users/ASUS/Downloads/Pets_imgs_predict", { "cat", "dog" }, 0, 1);
+        vector<ImgPred> results = load_and_predict_with_labels(pets_model, "C:/Users/ASUS/Downloads/Pets_imgs_predict", { "cat", "dog" }, 0, 1);
 
-        cout << "\n(";
+        cout << results[0].path.string();
+        /*cout << "\n(";
         for (int i = 0; i < results.size(); i++)
         {
-            cout << results[i];
+            cout << results[i].path.string();
 
             if (i != results.size() - 1)
                 cout << ", ";
         }
-        cout << ")";
+        cout << ")";*/
 
 
         cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
