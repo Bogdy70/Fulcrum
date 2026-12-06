@@ -1340,6 +1340,9 @@ namespace fulcrum::io
         if (size <= 0)
             throw runtime_error("Size cannot be negative!");
 
+        if (paths.empty())
+            throw runtime_error("The paths vector must contain at least one path!");
+
         int sample_counter = 0;
         vector<float> img_data;
         vector<float> data;

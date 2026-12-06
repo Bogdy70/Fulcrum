@@ -589,7 +589,7 @@ namespace fulcrum::data
 
         for (const auto& img : filesystem::directory_iterator(path))
         {
-            if (!(img.is_regular_file()))
+            if (!(img.is_regular_file()) || (img.path().extension() != ".png" && img.path().extension() != ".jpg" && img.path().extension() != ".jpeg"))
                 continue;
 
             paths.push_back(img);
