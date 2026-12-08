@@ -1572,15 +1572,11 @@ int main()
 
         vector<ImgPred> results = load_and_predict_with_labels(pets_model, "C:/Users/ASUS/Downloads/Pets_imgs_predict", { "cat", "dog" }, 0, 1);
 
-        cout << "\n(";
+        cout << "\n";
         for (int i = 0; i < results.size(); i++)
         {
-            cout << results[i].path.string();
-
-            if (i != results.size() - 1)
-                cout << ", ";
+            cout << results[i].path.string() << "\n" << results[i].label << "\n";
         }
-        cout << ")";
 
 
         cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";

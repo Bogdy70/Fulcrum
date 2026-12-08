@@ -148,13 +148,17 @@
     </Manifest>
     <CudaCompile>
       <CodeGeneration>compute_89,sm_89;%(CodeGeneration)</CodeGeneration>
+      <CudaRuntime>Hybrid</CudaRuntime>
     </CudaCompile>
     <PostBuildEvent>
       <Command>copy /Y "D:\Libs\opencv\opencv\build\x64\vc16\bin\opencv_world4130.dll" "$(TargetDir)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="Fulcrum.cpp" />
+    <ClCompile Include="Fulcrum.cpp">
+      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+      </ExcludedFromBuild>
+    </ClCompile>
     <ClCompile Include="fulcrum\CPUTensor.cpp" />
     <ClCompile Include="fulcrum\data\Data.cpp" />
     <ClCompile Include="fulcrum\io\IO.cpp" />

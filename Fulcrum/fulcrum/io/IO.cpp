@@ -1066,6 +1066,9 @@ namespace fulcrum::io
         if (loaded.empty())
             throw runtime_error("Unable to read image at " + path);
 
+        if (loaded.channels() == 4)
+            cv::cvtColor(loaded, loaded, cv::COLOR_BGRA2BGR);
+
         if (resize)
         {
             if (loaded.rows < size || loaded.cols < size)
@@ -1190,6 +1193,12 @@ namespace fulcrum::io
 
             cv::Mat loaded = cv::imread(img_path.path().string(), cv::IMREAD_UNCHANGED);
 
+            if (loaded.empty())
+                throw runtime_error("Unable to read image at " + img_path.path().string());
+
+            if (loaded.channels() == 4)
+                cv::cvtColor(loaded, loaded, cv::COLOR_BGRA2BGR);
+
             channels = loaded.channels();
             main_height = loaded.rows;
             main_width = loaded.cols;
@@ -1199,6 +1208,12 @@ namespace fulcrum::io
         for (const auto& img_path : filesystem::directory_iterator(folder_path))
         {
             cv::Mat loaded = cv::imread(img_path.path().string(), cv::IMREAD_UNCHANGED);
+
+            if (loaded.empty())
+                throw runtime_error("Unable to read image at " + img_path.path().string());
+
+            if (loaded.channels() == 4)
+                cv::cvtColor(loaded, loaded, cv::COLOR_BGRA2BGR);
 
             if (loaded.channels() != channels)
                 throw runtime_error("The folder must contain images with the same number of channels!");
@@ -1352,6 +1367,12 @@ namespace fulcrum::io
 
         cv::Mat loaded = cv::imread(paths[0].string(), cv::IMREAD_UNCHANGED);
 
+        if (loaded.empty())
+            throw runtime_error("Unable to read image at " + paths[0].string());
+
+        if (loaded.channels() == 4)
+            cv::cvtColor(loaded, loaded, cv::COLOR_BGRA2BGR);
+
         channels = loaded.channels();
         main_height = loaded.rows;
         main_width = loaded.cols;
@@ -1359,6 +1380,12 @@ namespace fulcrum::io
         for (int i = 0; i < paths.size(); i++)
         {
             cv::Mat loaded = cv::imread(paths[i].string(), cv::IMREAD_UNCHANGED);
+
+            if (loaded.empty())
+                throw runtime_error("Unable to read image at " + paths[i].string());
+
+            if (loaded.channels() == 4)
+                cv::cvtColor(loaded, loaded, cv::COLOR_BGRA2BGR);
 
             if (loaded.channels() != channels)
                 throw runtime_error("The folder must contain images with the same number of channels!");
