@@ -1578,6 +1578,14 @@ int main()
             cout << results[i].path.string() << "\n" << results[i].label << "\n";
         }
 
+        cout << "\n\nMask creation test\n\n";
+
+        CPUTensor::setSeed(42);
+        CPUTensor rand1 = CPUTensor::randomUniform({ 7, 3, 1, 1 }, 0.0f, 1.0f);
+
+        CPUTensor mask1 = create_mask(rand1, 0.5f);
+        mask1.print();
+
 
         cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
 

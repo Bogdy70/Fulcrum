@@ -624,4 +624,28 @@ namespace fulcrum::data
 
         return results;
     }
+
+    CPUTensor create_mask(const CPUTensor& rand, float probability)
+    {
+        if (rand.dim() != 4)
+            throw runtime_error("Tensor must be 4 dimensional!");
+
+        if (probability < 0.0f)
+            throw runtime_error("Probability cannot be negative!");
+
+        int batch = rand.getShape()[0];
+        int part = lround(batch * probability);
+
+        vector<float> data = rand.getFloatVector();
+        vector<int> indices(batch);
+        iota(indices.begin(), indices.end(), 0);
+
+        sort(indices.begin(), indices.end(), [&](int a, int b) {return data[a] < data[b]; });
+
+        CPUTensor mask = CPUTensor::zeros({ batch, 1, 1, 1 });
+        for (int i = 0; i < part; i++)
+            mask(indices[i]) = 1.0f;
+
+        return mask;
+    }
 }
