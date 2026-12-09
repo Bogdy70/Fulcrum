@@ -124,6 +124,66 @@ namespace fulcrum::data
 		//const Iterator end() { return { size(), this }; };
 	};
 
+	struct BrightnessTransform
+	{
+		float percentage = 0.0f;
+		float min_val = 0.0f;
+		float max_val = 0.0f;
+	};
+
+	struct ContrastTransform
+	{
+		float percentage = 0.0f;
+		float pivot = 0.0f;
+		float min_val = 0.0f;
+		float max_val = 0.0f;
+	};
+
+	struct NoiseTransform
+	{
+		float percentage = 0.0f;
+		float min_val = 0.0f;
+		float max_val = 0.0f;
+	};
+	struct GainTransform
+	{
+		float percentage = 0.0f;
+		float min_val = 0.0f;
+		float max_val = 0.0f;
+	};
+
+	struct RotationTransform
+	{
+		float percentage = 0.0f;
+		float min_degrees = 0.0f;
+		float max_degrees = 0.0f;
+	};
+
+	struct ZoomTransform
+	{
+		float percentage = 0.0f;
+		float min_scale = 0.0f;
+		float max_scale = 0.0f;
+	};
+
+	struct ShiftTransform
+	{
+		float percentage = 0.0f;
+		float min_fraction = 0.0f;
+		float max_fraction = 0.0f;
+	};
+
+	struct AugmentConfig
+	{
+		BrightnessTransform brightness;
+		ContrastTransform contrast;
+		NoiseTransform noise;
+		GainTransform gain;
+		RotationTransform rotation;
+		ZoomTransform zoom;
+		ShiftTransform shift;
+	};
+
 	void printMnistImage(const CPUTensor& img, int sample_idx);
 
 	float choose_label(const Tensor& y, int idx);
