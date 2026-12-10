@@ -648,4 +648,54 @@ namespace fulcrum::data
 
         return mask;
     }
+
+    Tensor& augment(Tensor& images, const AugmentConfig& config)
+    {
+        int batch = images.getShape()[0];
+
+        if (config.brightness.percentage)
+        {
+            CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+            Tensor mask = create_mask(rand, config.brightness.percentage).toCUDA();
+
+            Tensor values = Tensor::randomUniform({ batch, 1, 1, 1 }, config.brightness.min_val, config.brightness.max_val);
+
+            images = images + values * mask;
+        }
+        if (config.contrast.percentage)
+        {
+            CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+            Tensor mask = create_mask(rand, config.contrast.percentage).toCUDA();
+
+            Tensor values = Tensor::randomUniform({ batch, 1, 1, 1 }, config.contrast.min_val, config.contrast.max_val);
+
+            Tensor augmented = (images - config.contrast.pivot) * (values)+config.contrast.pivot;
+
+            images = images + (augmented - images) * mask;
+        }
+        if (config.gain.percentage)
+        {
+            CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+            Tensor mask = create_mask(rand, config.gain.percentage).toCUDA();
+
+            Tensor values = Tensor::randomUniform({ batch, images.getShape()[1], 1, 1 }, config.gain.min_val, config.gain.max_val);
+
+            Tensor augmented = images * values;
+
+            images = images + (augmented - images) * mask;
+        }
+        if (config.noise.percentage)
+        {
+            CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+            Tensor mask = create_mask(rand, config.noise.percentage).toCUDA();
+
+            Tensor values = Tensor::randomUniform(images.getShape(), config.noise.min_val, config.noise.max_val);
+
+            images = images + values * mask;
+        }
+
+        images = Tensor::clipT(images, 0.0f, 1.0f);
+
+        return images;
+    }
 }

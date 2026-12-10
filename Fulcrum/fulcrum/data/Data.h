@@ -203,4 +203,6 @@ namespace fulcrum::data
 	vector<ImgPred> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const filesystem::path& path, const vector<string>& classes, bool type = 0, int batch_size = 32, bool resize = true, int size = 128);
 
 	CPUTensor create_mask(const CPUTensor& rand, float probability);
+
+	Tensor& augment(Tensor& images, const AugmentConfig& config);
 }
