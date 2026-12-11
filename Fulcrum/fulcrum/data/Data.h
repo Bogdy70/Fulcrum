@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
+#include <opencv2/core/cuda.hpp>
 #include <fstream>
 
 namespace fulcrum::nn
@@ -162,8 +163,8 @@ namespace fulcrum::data
 	struct ZoomTransform
 	{
 		float percentage = 0.0f;
-		float min_scale = 0.0f;
-		float max_scale = 0.0f;
+		float min_scale = 1.0f;
+		float max_scale = 1.0f;
 	};
 
 	struct ShiftTransform
@@ -203,6 +204,8 @@ namespace fulcrum::data
 	vector<ImgPred> load_and_predict_with_labels(const fulcrum::nn::CNN_model& model, const filesystem::path& path, const vector<string>& classes, bool type = 0, int batch_size = 32, bool resize = true, int size = 128);
 
 	CPUTensor create_mask(const CPUTensor& rand, float probability);
+
+	CPUTensor& warp_image(CPUTensor& image, int img_index, float degrees, float scale, float x_fraction, float y_fraction);
 
 	Tensor& augment(Tensor& images, const AugmentConfig& config);
 }

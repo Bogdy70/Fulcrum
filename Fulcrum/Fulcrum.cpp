@@ -1586,6 +1586,27 @@ int main()
         CPUTensor mask1 = create_mask(rand1, 0.5f);
         mask1.print();
 
+        cout << "\n\nImages augmentation test\n\n";
+
+        CPUTensor rps_imgs = load_imgs("D:/CameraTest1/CameraTest1/CameraTest1/captures/rps", false);
+
+        rps_imgs.print_dims();
+
+        Tensor rps_imgs_gpu = rps_imgs.toCUDA();
+
+        augment(rps_imgs_gpu, { .brightness = { 1.0f, 0.0f, 1.0f }, .contrast = { 1.0f, 0.5f, 0.0f, 1.0f }, .noise = { 1.0f, 0.0f, 1.0f }, .gain = { 1.0f, 0.0f, 1.0f }, .rotation = { 1.0f, -50.0f, 50.0f }, .zoom = { 1.0f, 0.7f, 1.7f }, .shift = { 1.0f, -17.0f/128, 17.0f/128 } });
+
+        DataLoader test_rps_loader(rps_imgs_gpu.toCPU(), 1);
+
+        int rps_i = 0;
+
+        for (auto [sample, label] : test_rps_loader)
+        {
+            rps_i++;
+            string path = "C:/Users/ASUS/Downloads/ASI_rps_bhrighter/img" + to_string(rps_i) + ".png";
+            save_cnn_image(sample, 0, path);
+        }
+
 
         cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
 

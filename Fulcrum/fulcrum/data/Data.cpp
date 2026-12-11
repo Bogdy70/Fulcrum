@@ -627,11 +627,8 @@ namespace fulcrum::data
 
     CPUTensor create_mask(const CPUTensor& rand, float probability)
     {
-        if (rand.dim() != 4)
-            throw runtime_error("Tensor must be 4 dimensional!");
-
-        if (probability < 0.0f)
-            throw runtime_error("Probability cannot be negative!");
+        if (probability < 0.0f || probability > 1.0f)
+            throw runtime_error("Probability must be between [0, 1]!");
 
         int batch = rand.getShape()[0];
         int part = lround(batch * probability);
@@ -647,6 +644,36 @@ namespace fulcrum::data
             mask(indices[i]) = 1.0f;
 
         return mask;
+    }
+
+    CPUTensor& warp_image(CPUTensor& image, int img_index, float degrees, float scale, float x_fraction, float y_fraction)
+    {
+        if (image.dim() != 4)
+            throw runtime_error("Tensor must be 4 dimensional!");
+
+        int C = image.getShape()[1];
+        int H = image.getShape()[2];
+        int W = image.getShape()[3];
+
+        const cv::Point2f center((W - 1) / 2, (H - 1) / 2);
+        cv::Mat rot_matrix = cv::getRotationMatrix2D(center, degrees, scale);
+        rot_matrix.at<double>(0, 2) += x_fraction * W;
+        rot_matrix.at<double>(1, 2) += y_fraction * H;
+
+        float* data = image.getFloatData();
+        cv::Mat warped;
+
+        for (int c = 0; c < C; c++)
+        {
+            size_t idx = img_index * C * H * W + c * H * W;
+            cv::Mat plane(H, W, CV_32FC1, data + idx);
+
+            cv::warpAffine(plane, warped, rot_matrix, cv::Size(W, H), cv::INTER_LINEAR, cv::BORDER_CONSTANT, cv::Scalar(0));
+
+            warped.copyAt(plane);
+        }
+
+        return image;
     }
 
     Tensor& augment(Tensor& images, const AugmentConfig& config)
@@ -692,6 +719,52 @@ namespace fulcrum::data
             Tensor values = Tensor::randomUniform(images.getShape(), config.noise.min_val, config.noise.max_val);
 
             images = images + values * mask;
+        }
+        if (config.rotation.percentage || config.shift.percentage || config.zoom.percentage)
+        {
+            Tensor vals_rot = Tensor::zeros({ batch });
+            Tensor vals_shift_x = Tensor::zeros({ batch });
+            Tensor vals_shift_y = Tensor::zeros({ batch });
+            Tensor vals_zoom = Tensor::fill({ batch }, 1.0f);
+            Tensor mask_rot, mask_shift, mask_zoom;
+
+            if (config.rotation.percentage)
+            {
+                CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+                mask_rot = create_mask(rand, config.rotation.percentage).toCUDA();
+                mask_rot.reshape({ batch });
+                vals_rot = Tensor::randomUniform({ batch }, config.rotation.min_degrees, config.rotation.max_degrees) * mask_rot;
+            }
+            if (config.shift.percentage)
+            {
+                CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+                mask_shift = create_mask(rand, config.shift.percentage).toCUDA();
+                mask_shift.reshape({ batch });
+                vals_shift_x = Tensor::randomUniform({ batch }, config.shift.min_fraction, config.shift.max_fraction) * mask_shift;
+                vals_shift_y = Tensor::randomUniform({ batch }, config.shift.min_fraction, config.shift.max_fraction) * mask_shift;
+            }
+            if (config.zoom.percentage)
+            {
+                CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
+                mask_zoom = create_mask(rand, config.zoom.percentage).toCUDA();
+                mask_zoom.reshape({ batch });
+                vals_zoom = (Tensor::randomUniform({ batch }, config.zoom.min_scale, config.zoom.max_scale) - 1.0f) * mask_zoom + 1.0f;
+            }
+            CPUTensor images_cpu = images.toCPU();
+            CPUTensor rot_cpu = vals_rot.toCPU();
+            CPUTensor shift_cpu_x = vals_shift_x.toCPU();
+            CPUTensor shift_cpu_y = vals_shift_y.toCPU();
+            CPUTensor zoom_cpu = vals_zoom.toCPU();
+
+            for (int i = 0; i < batch; i++)
+            {
+                if (rot_cpu(i) || shift_cpu_x(i) || shift_cpu_y(i) || zoom_cpu(i) != 1.0f)
+                {
+                    warp_image(images_cpu, i, rot_cpu(i), zoom_cpu(i), shift_cpu_x(i), shift_cpu_y(i));
+                }
+            }
+
+            images = images_cpu.toCUDA();
         }
 
         images = Tensor::clipT(images, 0.0f, 1.0f);
