@@ -1110,7 +1110,7 @@ int main()
         DataLoader train_loader_test1(Img.toCPU(), Y_Img.toCPU());
         DataLoader test_loader_test1(Imgtest.toCPU(), Y_Imgtest.toCPU());
 
-        train_cnn(cnn_model_test1, train_loader_test1, test_loader_test1, 0.001f, 1000, 100);
+        train_cnn(cnn_model_test1, train_loader_test1, test_loader_test1, 0.001f, 1000, 100, AugmentConfig{}, false);
 
         cout << "\n\nSimple text Write + Read test";
         {
@@ -1645,13 +1645,12 @@ int main()
 
             CPUTensor::setSeed(42);
 
-            AugmentConfig config;
             DataLoader train_loader_cd(X_train_cd, y_train_cd);
             DataLoader test_loader_cd(X_val_cd, y_val_cd);
             Parameters params_pets = init_conv(cv_pets_big, mx_pets_big, train_loader_cd[0].sample.toCUDA(), train_loader_cd[0].label.getShape()[0], "relu");
             CNN_model pets_model1(params_pets, cv_pets_big, mx_pets_big, "relu");
 
-            train_cnn(pets_model1, train_loader_cd, test_loader_cd, 0.001f, 100, 10, config, false, 0.30f, 0.0f, 0.10f, true);
+            train_cnn(pets_model1, train_loader_cd, test_loader_cd, 0.001f, 100, 10, AugmentConfig{}, false, 0.30f, 0.0f, 0.10f, true);
 
             cudaDeviceSynchronize();
 
