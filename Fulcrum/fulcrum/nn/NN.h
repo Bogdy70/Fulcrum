@@ -150,6 +150,8 @@ namespace fulcrum::nn
         float lr,
         int epochs,
         int viewing_rate,
+        const AugmentConfig& aug,
+        bool augmentation = false,
         float dropout = 0.0f,
         float lambda_l1 = 0.0f,
         float lambda_l2 = 0.0f,

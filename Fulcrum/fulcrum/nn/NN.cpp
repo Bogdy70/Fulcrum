@@ -451,6 +451,8 @@ namespace fulcrum::nn
         float lr,
         int epochs,
         int viewing_rate,
+        const AugmentConfig& aug,
+        bool augmentation,
         float dropout,
         float lambda_l1,
         float lambda_l2,
@@ -505,6 +507,9 @@ namespace fulcrum::nn
                 {
                     Tensor sample = sample_cpu.toCUDA();
                     Tensor label = label_cpu.toCUDA();
+
+                    if (augmentation)
+                        augment(sample, aug);
 
                     Forward train_frd_cache = conv_frdpass(model.params, sample, model.cv_stats, model.mx_stats, model.activ, dropout);
 
