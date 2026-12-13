@@ -497,7 +497,37 @@ namespace fulcrum
 		return C;
 	}
 
-	__global__ void dK2DKernel(float* dK, const float* A, const float* dZ, int size, int frd_kdim, int hS, int vS, int channels, int filters, int batch_size, int N, int M, int kdimN, int kdimM)
+	__global__ void replicated_dK2DKernel(float* dK, const float* A, const float* dZ, int size, int frd_kdim, int hS, int vS, int channels, int filters, int batch_size, int N, int M, int zN, int zM)
+	{
+		int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+		if (idx < size)
+		{
+			float total = 0.0f;
+			int filter = idx / (channels * frd_kdim * frd_kdim);
+			int channel = idx / (frd_kdim * frd_kdim) % channels; //first division gives the number of what comes after channels inside dK, in this case the index of the plane kdim*kdim. Since, channels is a inner dimension, it requires resetting, so %channels is added
+			int row = idx / frd_kdim % frd_kdim;
+			int col = idx % frd_kdim;
+			for (int i = 0; i < batch_size; i++)
+			{
+				for (int j = 0; j < zN * zM; j++)
+				{
+					int rowZ = j / zM;
+					int colZ = j % zM;
+					int rowA = (rowZ * vS) + row;
+					int colA = (colZ * hS) + col;
+					int idxA = i * channels * N * M + channel * N * M + rowA * M + colA;
+					int idxZ = i * filters * zN * zM + filter * zN * zM + j;
+
+					total += A[idxA] * dZ[idxZ];
+				}
+			}
+
+			dK[idx] = total / batch_size;
+		}
+	}
+
+	/*__global__ void dK2DKernel(float* dK, const float* A, const float* dZ, int size, int frd_kdim, int hS, int vS, int channels, int filters, int batch_size, int N, int M, int kdimN, int kdimM)
 	{
 		int idx = blockDim.x * blockIdx.x + threadIdx.x;
 
@@ -520,61 +550,55 @@ namespace fulcrum
 
 			dK[idx] = total / batch_size;
 		}
-	}
-
-	/*__global__ void dK2DKernelBlock(
-		float* dK, const float* A, const float* dZ,
-		int size, int frd_kdim, int hS, int vS,
-		int channels, int filters, int batch_size,
-		int N, int M, int kdimN, int kdimM)
-	{
-		int idx = blockIdx.x;  // One block per weight.
-		int tid = threadIdx.x;
-		if (idx >= size) return;
-
-		extern __shared__ float partial[];
-
-		float total = 0.0f;
-		int k = idx / (channels * frd_kdim * frd_kdim);
-		int ires = idx % (channels * frd_kdim * frd_kdim);
-
-		int output_area = kdimN * kdimM;
-
-		// Each thread gets some of the old (j, i) pairs.
-		for (int term = tid; term < batch_size * output_area; term += blockDim.x)
-		{
-			int j = term / output_area;
-			int i = term % output_area;
-
-			// Your original mappings.
-			int idxA = i / kdimM * (vS * M)
-				+ i % kdimM * hS
-				+ ires % frd_kdim
-				+ ires / frd_kdim * M
-				+ ires / (frd_kdim * frd_kdim) * (N - frd_kdim) * M
-				+ j * channels * N * M;
-
-			int idxdZ = i + k * kdimN * kdimM + j * filters * kdimN * kdimM;
-
-			total += A[idxA] * dZ[idxdZ];
-		}
-
-		// Each thread saves its own part of the sum.
-		partial[tid] = total;
-		__syncthreads();
-
-		// Combine the parts. This assumes a power-of-two block size.
-		for (int gap = blockDim.x / 2; gap > 0; gap /= 2)
-		{
-			if (tid < gap)
-				partial[tid] += partial[tid + gap];
-
-			__syncthreads();
-		}
-
-		if (tid == 0)
-			dK[idx] = partial[0] / batch_size;
 	}*/
+
+	__global__ void fasterdK2DKernel(float* dK, const float* A, const float* dZ, int size, int batch_size, int frd_kdim, int vS, int hS, int filters, int channels, int N, int M, int zN, int zM)
+	{
+		int idx = blockIdx.x;
+		int tid = threadIdx.x;
+
+		extern __shared__ float sh[];
+
+		if (idx < size)
+		{
+			float partial_total = 0.0f;
+			int Zplane = zN * zM;
+			int total_elements = batch_size * Zplane;
+			int filter = idx / (channels * frd_kdim * frd_kdim);
+			int channel = idx / (frd_kdim * frd_kdim) % channels;
+			int row = idx / frd_kdim % frd_kdim;
+			int col = idx % frd_kdim;
+
+			for (int elem = threadIdx.x; elem < total_elements; elem += blockDim.x)
+			{
+				int i = elem / Zplane;
+				int j = elem % Zplane;
+
+				int rowZ = j / zM;
+				int colZ = j % zM;
+				int rowA = (rowZ * vS) + row;
+				int colA = (colZ * hS) + col;
+				int idxA = i * channels * N * M + channel * N * M + rowA * M + colA;
+				int idxZ = i * filters * zN * zM + filter * zN * zM + j;
+
+				partial_total += A[idxA] * dZ[idxZ];
+			}
+
+			sh[tid] = partial_total;
+			__syncthreads();
+
+			for (int stride = blockDim.x / 2; stride > 0; stride /= 2)
+			{
+				if (tid < stride)
+					sh[tid] += sh[tid + stride];
+
+				__syncthreads();
+			}
+
+			if (tid == 0)
+				dK[idx] = sh[0] / batch_size;
+		}
+	}
 
 	Tensor Tensor::conv2D_dK(const Tensor& A, const Tensor& dZ, int frd_kdim, int hStride, int vStride, int frd_padding)
 	{
@@ -597,28 +621,26 @@ namespace fulcrum
 
 		int N = paddedA.shape[paddedA.dim() - 2];
 		int M = paddedA.shape[paddedA.dim() - 1];
-		int kdimN = dZ.shape[dZ.dim() - 2];
-		int kdimM = dZ.shape[dZ.dim() - 1];
+		int zN = dZ.shape[dZ.dim() - 2];
+		int zM = dZ.shape[dZ.dim() - 1];
 
-		if (kdimN > N || kdimM > M)
+		if (zN > N || zM > M)
 			throw runtime_error("dZ size too big!");
 
 		int channels = paddedA.shape[paddedA.dim() - 3];
 		int batch_size = paddedA.total / (channels * N * M);
-		int filters = dZ.total / (batch_size * kdimN * kdimM);
+		int filters = dZ.total / (batch_size * zN * zM);
 
 		Tensor dK({ filters, channels, frd_kdim, frd_kdim });
 
 		int block = 256;
 
-		int grid = (dK.total + block - 1) / block;
+		int grid = dK.total;
+		//int grid = (dK.total + block - 1) / block;
 
-		//const int block = 256;
-		//const int grid = dK.total;  // One block per weight
+		//replicated_dK2DKernel << <grid, block >> > (dK.getFloatData(), paddedA.getFloatData(), dZ.getFloatData(), dK.total, frd_kdim, hStride, vStride, channels, filters, batch_size, N, M, zN, zM);
 
-		//dK2DKernelBlock << <grid, block, block * sizeof(float) >> > (dK.getFloatData(), paddedA.getFloatData(), dZ.getFloatData(), dK.total, frd_kdim, hStride, vStride, channels, filters, batch_size, N, M, kdimN, kdimM);
-
-		dK2DKernel << <grid, block >> > (dK.getFloatData(), paddedA.getFloatData(), dZ.getFloatData(), dK.total, frd_kdim, hStride, vStride, channels, filters, batch_size, N, M, kdimN, kdimM);
+		fasterdK2DKernel << <grid, block, block * sizeof(float) >> > (dK.getFloatData(), paddedA.getFloatData(), dZ.getFloatData(), dK.total, batch_size, frd_kdim, vStride, hStride, filters, channels, N, M, zN, zM);
 
 		return dK;
 	}

@@ -1650,9 +1650,20 @@ int main()
             Parameters params_pets = init_conv(cv_pets_big, mx_pets_big, train_loader_cd[0].sample.toCUDA(), train_loader_cd[0].label.getShape()[0], "relu");
             CNN_model pets_model1(params_pets, cv_pets_big, mx_pets_big, "relu");
 
-            train_cnn(pets_model1, train_loader_cd, test_loader_cd, 0.001f, 100, 10, AugmentConfig{}, false, 0.30f, 0.0f, 0.10f, true);
+            cudaDeviceSynchronize();
+            const auto trainingStart = std::chrono::steady_clock::now();
+
+            train_cnn(pets_model1, train_loader_cd, test_loader_cd,
+                0.001f, 100, 10, AugmentConfig{}, false,
+                0.30f, 0.0f, 0.10f, true);
 
             cudaDeviceSynchronize();
+            const auto trainingEnd = std::chrono::steady_clock::now();
+
+            const double trainingSeconds =
+                std::chrono::duration<double>(trainingEnd - trainingStart).count();
+
+            cout << "Pets training time: " << trainingSeconds << " seconds\n";
 
             Forward pets_eval1 = conv_frdpass(pets_model1.params, X_test_cd.toCUDA(), pets_model1.cv_stats, pets_model1.mx_stats, pets_model1.activ);
             Forward pets_eval2 = conv_frdpass(pets_model1.params, X_val_cd.toCUDA(), pets_model1.cv_stats, pets_model1.mx_stats, pets_model1.activ);
