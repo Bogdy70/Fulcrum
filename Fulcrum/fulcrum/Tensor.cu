@@ -633,7 +633,7 @@ namespace fulcrum
 
 		Tensor dK({ filters, channels, frd_kdim, frd_kdim });
 
-		int block = 256;
+		int block = 128;
 
 		int grid = dK.total;
 		//int grid = (dK.total + block - 1) / block;
