@@ -680,6 +680,8 @@ namespace fulcrum::data
     {
         int batch = images.getShape()[0];
 
+        Tensor finalb, finalc, finalg, finaln;
+
         if (config.brightness.percentage)
         {
             CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
@@ -687,7 +689,9 @@ namespace fulcrum::data
 
             Tensor values = Tensor::randomUniform({ batch, 1, 1, 1 }, config.brightness.min_val, config.brightness.max_val);
 
-            images = images + values * mask;
+            finalb = values * mask;
+
+            //images = images + values * mask;
         }
         if (config.contrast.percentage)
         {
@@ -696,9 +700,11 @@ namespace fulcrum::data
 
             Tensor values = Tensor::randomUniform({ batch, 1, 1, 1 }, config.contrast.min_val, config.contrast.max_val);
 
-            Tensor augmented = (images - config.contrast.pivot) * (values)+config.contrast.pivot;
+            finalc = (values - 1.0f) * mask + 1.0f;
 
-            images = images + (augmented - images) * mask;
+            //Tensor augmented = (images - config.contrast.pivot) * (values)+config.contrast.pivot;
+
+            //images = images + (augmented - images) * mask;
         }
         if (config.gain.percentage)
         {
@@ -707,9 +713,11 @@ namespace fulcrum::data
 
             Tensor values = Tensor::randomUniform({ batch, images.getShape()[1], 1, 1 }, config.gain.min_val, config.gain.max_val);
 
-            Tensor augmented = images * values;
+            finalg = (values - 1.0f) * mask + 1.0f;
 
-            images = images + (augmented - images) * mask;
+            //Tensor augmented = images * values;
+
+            //images = images + (augmented - images) * mask;
         }
         if (config.noise.percentage)
         {
@@ -718,8 +726,13 @@ namespace fulcrum::data
 
             Tensor values = Tensor::randomUniform(images.getShape(), config.noise.min_val, config.noise.max_val);
 
-            images = images + values * mask;
+            finaln = values * mask;
+
+            //images = images + values * mask;
         }
+
+        launch_augmentation(images, finalb, finalc, finalg, finaln, config.contrast.pivot);
+
         if (config.rotation.percentage || config.shift.percentage || config.zoom.percentage)
         {
             Tensor vals_rot = Tensor::zeros({ batch });

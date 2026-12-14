@@ -3390,4 +3390,48 @@ namespace fulcrum
 	{
 		return (A > 0.0f) - (A < 0.0f);
 	}
+
+	__global__ void augmentKernel(float* res, const float* images, const float* bright, const float* contrast, const float* gain, const float* noise, int size, int channels, int N, int M, float pivot)
+	{
+		int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+		if (idx < size)
+		{
+			int image = idx / (channels * N * M);
+			int channel = idx / (N * M) % channels;
+
+			float pixel = images[idx];
+
+			if (bright)
+				pixel += bright[image];
+			if (contrast)
+				pixel = (pixel - pivot) * contrast[image] + pivot;
+			if (gain)
+				pixel *= gain[image * channels + channel];
+			if (noise)
+				pixel += noise[idx];
+
+			res[idx] = pixel;
+		}
+	}
+
+	Tensor& launch_augmentation(Tensor& images, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot)
+	{
+		if (bright.size() == 0 && contrast.size() == 0 && gain.size() == 0 && noise.size() == 0)
+			return images;
+
+		Tensor res(images.getShape());
+
+		int channels = images.getShape()[1];
+		int N = images.getShape()[2];
+		int M = images.getShape()[3];
+
+		int block = 256;
+		int grid = (images.size() + block - 1) / block;
+
+		augmentKernel << <grid, block >> > (res.getFloatData(), images.getFloatData(), bright.getFloatData(), contrast.getFloatData(), gain.getFloatData(), noise.getFloatData(), images.size(), channels, N, M, pivot);
+
+		images = move(res);
+		return images;
+	}
 }
