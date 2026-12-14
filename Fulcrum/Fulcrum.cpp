@@ -1633,11 +1633,15 @@ int main()
             save_cnn_image(sample, 0, path);
         }
 
-        cout << "\n\nAugmentation efficiency nsight test\n\n";
+        /*cout << "\n\nAugmentation efficiency nsight test\n\n";
 
-        fulcrum::data::Dataset rps_train = fulcrum::data::make_dataset("D:/HaGRID/hagrid-classification-512p-no-gesture-150k", { "fist", "palm", "peace" }, true, 96);
+        //fulcrum::data::Dataset rps_train = fulcrum::data::make_dataset("D:/HaGRID/hagrid-classification-512p-no-gesture-150k", { "fist", "palm", "peace" }, true, 96);
 
-        fulcrum::data::DatasetSplits rps_splits = fulcrum::data::train_test_val_split(rps_train, 0.1f, 0.17f);
+        //save_dataset(rps_train, "C:/Users/ASUS/Downloads/Fulcrum_save_tests/rps_dataset1.bin");
+
+        Dataset load_rps_train = load_dataset("C:/Users/ASUS/Downloads/Fulcrum_save_tests/rps_dataset1.bin");
+
+        fulcrum::data::DatasetSplits rps_splits = fulcrum::data::train_test_val_split(load_rps_train, 0.1f, 0.17f);
 
         fulcrum::data::DataLoader rps_train_loader(rps_splits.train);
         fulcrum::data::DataLoader rps_test_loader(rps_splits.test);
@@ -1646,10 +1650,10 @@ int main()
         std::cerr << "Starting augmentation benchmark\n";
         benchAugment(rps_train_loader[0].sample, { .brightness = { 0.60f, -0.15f, 0.15f }, .contrast = { 0.60f,  0.50f, 0.75f, 1.25f }, .rotation = { 0.40f, -70.0f, 70.0f }, .zoom = { 0.20f, 0.92f, 1.08f }, .shift = { 0.25f, -4.0f / 96.0f, 4.0f / 96.0f } });
         std::cerr << "Finished augmentation benchmark\n";
-        return 0;
+        return 0;*/
 
 
-        /*cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
+        cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
 
         {
             vector<convStats> cv_pets = {

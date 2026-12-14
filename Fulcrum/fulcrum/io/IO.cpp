@@ -732,6 +732,73 @@ namespace fulcrum::io
             throw runtime_error("Unable to finish file write!");
     }
 
+    void save_dataset(const Dataset& data, const filesystem::path& path)
+    {
+        ofstream dout(path, ios::binary | ios::trunc);
+
+        if (!dout)
+            throw runtime_error("Unable to open write file!");
+
+        const char magic[4] = { 'F', 'L', 'C', 'D' };
+
+        float v = 0.01f;
+
+        float sample_dtype = data.samples.getDataType() == DataType::float32 ? 0.0f : 1.0f;
+
+        float label_dtype = data.labels.getDataType() == DataType::float32 ? 0.0f : 1.0f;
+
+        if (sample_dtype != label_dtype)
+            throw runtime_error("Samples and labels must have the same data type!");
+
+        int sample_rank = data.samples.dim();
+
+        int label_rank = data.labels.dim();
+
+        dout.write(magic, sizeof(magic));
+
+        dout.write(reinterpret_cast<const char*>(&v), sizeof(v));
+
+        dout.write(reinterpret_cast<const char*>(&sample_dtype), sizeof(sample_dtype));
+
+        dout.write(reinterpret_cast<const char*>(&sample_rank), sizeof(sample_rank));
+
+        dout.write(reinterpret_cast<const char*>(&label_rank), sizeof(label_rank));
+
+        dout.write(reinterpret_cast<const char*>(data.samples.getShape().data()), sample_rank * sizeof(int));
+
+        dout.write(reinterpret_cast<const char*>(data.labels.getShape().data()), label_rank * sizeof(int));
+
+        if (!sample_dtype)
+        {
+            dout.write(reinterpret_cast<const char*>(data.samples.getFloatData()), data.samples.size() * sizeof(float));
+            dout.write(reinterpret_cast<const char*>(data.labels.getFloatData()), data.labels.size() * sizeof(float));
+        }
+        else
+        {
+            dout.write(reinterpret_cast<const char*>(data.samples.getIntData()), data.samples.size() * sizeof(int));
+            dout.write(reinterpret_cast<const char*>(data.labels.getIntData()), data.labels.size() * sizeof(int));
+        }
+
+        auto writeCount = [&](std::size_t value) {
+            if (!std::in_range<std::uint32_t>(value))
+                throw std::runtime_error("Class-label count or length is too large");
+
+            const auto count = static_cast<std::uint32_t>(value);
+            dout.write(reinterpret_cast<const char*>(&count), sizeof(count));
+            };
+
+        writeCount(data.class_labels.size());
+
+        for (const auto& name : data.class_labels)
+        {
+            writeCount(name.size());
+            dout.write(name.data(), static_cast<std::streamsize>(name.size()));
+        }
+
+        if (!dout)
+            throw runtime_error("Unable to finish file write!");
+    }
+
     CNN_model load_cnn(const filesystem::path& path, bool restore_adam)
     {
         if (path.extension() != ".fulcrum")
@@ -1599,5 +1666,122 @@ namespace fulcrum::io
             throw std::runtime_error("Error reading file: " + filepath);
 
         return mat;
+    }
+
+    Dataset load_dataset(const filesystem::path& path)
+    {
+        ifstream din(path, ios::binary);
+
+        if (!din)
+            throw runtime_error("Unable to open read file!");
+
+        const char magic[4] = { 'F', 'L', 'C', 'D' };
+
+        char load_magic[4] = { 0 };
+
+        if (!(din.read(load_magic, sizeof(load_magic))))
+            throw runtime_error("Unable to read magic number!");
+
+        if (memcmp(load_magic, magic, 4) != 0)
+            throw runtime_error("Invalid file format!");
+
+        float v = 0.01f;
+
+        float load_v = 0.0f;
+
+        if (!(din.read(reinterpret_cast<char*>(&load_v), sizeof(load_v))))
+            throw runtime_error("Unable to read version number!");
+
+        if (load_v != v)
+            throw runtime_error("Invalid file version!");
+
+        float load_dtype = 0.0f;
+
+        if (!(din.read(reinterpret_cast<char*>(&load_dtype), sizeof(load_dtype))))
+            throw runtime_error("Unable to read data type!");
+
+        DataType tdtype = load_dtype == 0.0f ? DataType::float32 : DataType::int32;
+
+        int load_sample_rank = 0;
+        int load_label_rank = 0;
+
+        if (!(din.read(reinterpret_cast<char*>(&load_sample_rank), sizeof(load_sample_rank))))
+            throw runtime_error("Unable to read samples rank!");
+
+        if (!(din.read(reinterpret_cast<char*>(&load_label_rank), sizeof(load_label_rank))))
+            throw runtime_error("Unable to read labels rank!");
+
+        vector<int> load_sample_shape(load_sample_rank);
+        vector<int> load_label_shape(load_label_rank);
+
+        if (!(din.read(reinterpret_cast<char*>(load_sample_shape.data()), load_sample_rank * sizeof(int))))
+            throw runtime_error("Unable to read samples tensor shape!");
+
+        if (!(din.read(reinterpret_cast<char*>(load_label_shape.data()), load_label_rank * sizeof(int))))
+            throw runtime_error("Unable to read labels tensor shape!");
+
+        CPUTensor load_samples(load_sample_shape, tdtype);
+        CPUTensor load_labels(load_label_shape, tdtype);
+
+        if (tdtype == DataType::float32)
+        {
+            vector<float> samples_payload(load_samples.size());
+            vector<float> labels_payload(load_labels.size());
+
+            if (!(din.read(reinterpret_cast<char*>(samples_payload.data()), load_samples.size() * sizeof(float))))
+                throw runtime_error("Unable to read samples tensor payload!");
+
+            if (!(din.read(reinterpret_cast<char*>(labels_payload.data()), load_labels.size() * sizeof(float))))
+                throw runtime_error("Unable to read labels tensor payload!");
+
+            load_samples = samples_payload;
+            load_labels = labels_payload;
+        }
+        else
+        {
+            vector<int> samples_payload(load_samples.size());
+            vector<int> labels_payload(load_labels.size());
+
+            if (!(din.read(reinterpret_cast<char*>(samples_payload.data()), load_samples.size() * sizeof(int))))
+                throw runtime_error("Unable to read samples tensor payload!");
+
+            if (!(din.read(reinterpret_cast<char*>(labels_payload.data()), load_labels.size() * sizeof(int))))
+                throw runtime_error("Unable to read labels tensor payload!");
+
+            load_samples = samples_payload;
+            load_labels = labels_payload;
+        }
+
+        Dataset data(load_samples, load_labels);
+
+        const auto labelsStart = din.tellg();
+        din.seekg(0, std::ios::end);
+        const auto fileEnd = din.tellg();
+        din.seekg(labelsStart);
+
+        auto readCount = [&]() {
+            std::uint32_t count = 0;
+            if (!din.read(reinterpret_cast<char*>(&count), sizeof(count)))
+                throw std::runtime_error("Unable to read class-label count or length");
+            return count;
+            };
+
+        const auto classCount = readCount();
+
+        for (std::uint32_t i = 0; i < classCount; ++i)
+        {
+            const auto length = readCount();
+
+            if (static_cast<std::streamoff>(length) > fileEnd - din.tellg())
+                throw std::runtime_error("Truncated class label");
+
+            std::string name(length, '\0');
+            if (!din.read(name.data(), static_cast<std::streamsize>(length)))
+                throw std::runtime_error("Unable to read class label");
+
+            data.class_labels.push_back(std::move(name));
+        }
+
+        return data;
     }
 }

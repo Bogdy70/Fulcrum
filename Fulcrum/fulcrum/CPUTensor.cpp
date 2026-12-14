@@ -149,9 +149,24 @@ namespace fulcrum
 
 	CPUTensor& CPUTensor::operator=(const vector<float>& X)
 	{
+		if (dtype != DataType::float32)
+			throw runtime_error("Data type must be float32!");
+
 		if (X.size() != total)
 			throw runtime_error("Sizes dont match!");
 		data.f = X;
+
+		return *this;
+	}
+
+	CPUTensor& CPUTensor::operator=(const vector<int32_t>& X)
+	{
+		if (dtype != DataType::int32)
+			throw runtime_error("Data type must be int32!");
+
+		if (X.size() != total)
+			throw runtime_error("Sizes dont match!");
+		data.i = X;
 
 		return *this;
 	}

@@ -49,6 +49,8 @@ namespace fulcrum
 
 		CPUTensor& operator=(const vector<float>& X);
 
+		CPUTensor& operator=(const vector<int32_t>& X);
+
 		int size() const;
 
 		int dim() const;

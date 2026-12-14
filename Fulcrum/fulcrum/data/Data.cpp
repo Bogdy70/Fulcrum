@@ -684,7 +684,7 @@ namespace fulcrum::data
 
     Tensor& augment(Tensor& images, const AugmentConfig& config)
     {
-        nvtxRangePushA("aug.color");
+        //nvtxRangePushA("aug.color");
 
         int batch = images.getShape()[0];
 
@@ -741,12 +741,12 @@ namespace fulcrum::data
 
         launch_augmentation(images, finalb, finalc, finalg, finaln, config.contrast.pivot);
 
-        cudaDeviceSynchronize();
-        nvtxRangePop();
+        //cudaDeviceSynchronize();
+        //nvtxRangePop();
 
         if (config.rotation.percentage || config.shift.percentage || config.zoom.percentage)
         {
-            nvtxRangePushA("aug.geometry");
+            //nvtxRangePushA("aug.geometry");
 
             Tensor vals_rot = Tensor::zeros({ batch });
             Tensor vals_shift_x = Tensor::zeros({ batch });
@@ -792,8 +792,8 @@ namespace fulcrum::data
 
             images = images_cpu.toCUDA();
 
-            cudaDeviceSynchronize();
-            nvtxRangePop();
+            //cudaDeviceSynchronize();
+            //nvtxRangePop();
         }
 
         images = Tensor::clipT(images, 0.0f, 1.0f);

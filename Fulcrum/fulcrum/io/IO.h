@@ -29,12 +29,14 @@ namespace fulcrum::io
 
 	void save_cnn(const CNN_model& model, const filesystem::path& path, bool save_adam = false);
 
-	CNN_model load_cnn(const filesystem::path& path, bool restore_adam = false);
-
 	void save_cnn_image(
 		const CPUTensor& X,
 		int imgIdx,
 		const std::filesystem::path& path);
+
+	void save_dataset(const Dataset& data, const filesystem::path& path);
+
+	CNN_model load_cnn(const filesystem::path& path, bool restore_adam = false);
 
 	CPUTensor load_imgs(const cv::String& folder_path, bool resize = true, int size = 128);
 
@@ -45,4 +47,6 @@ namespace fulcrum::io
 	CPUTensor loadMatrixBin(const std::string& filepath, int rows, int cols);
 
 	CPUTensor loadTensorBin(const std::string& filepath, const std::vector<int>& shape);
+
+	Dataset load_dataset(const filesystem::path& path);
 }
