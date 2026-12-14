@@ -1,3 +1,9 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <nvtx3/nvToolsExt.h>
+#include <fulcrum/data/Data.h>
 #include <fulcrum/data/Data.h>
 #include <iostream>
 #include <filesystem>
@@ -678,6 +684,8 @@ namespace fulcrum::data
 
     Tensor& augment(Tensor& images, const AugmentConfig& config)
     {
+        nvtxRangePushA("aug.color");
+
         int batch = images.getShape()[0];
 
         Tensor finalb, finalc, finalg, finaln;
@@ -733,8 +741,13 @@ namespace fulcrum::data
 
         launch_augmentation(images, finalb, finalc, finalg, finaln, config.contrast.pivot);
 
+        cudaDeviceSynchronize();
+        nvtxRangePop();
+
         if (config.rotation.percentage || config.shift.percentage || config.zoom.percentage)
         {
+            nvtxRangePushA("aug.geometry");
+
             Tensor vals_rot = Tensor::zeros({ batch });
             Tensor vals_shift_x = Tensor::zeros({ batch });
             Tensor vals_shift_y = Tensor::zeros({ batch });
@@ -778,6 +791,9 @@ namespace fulcrum::data
             }
 
             images = images_cpu.toCUDA();
+
+            cudaDeviceSynchronize();
+            nvtxRangePop();
         }
 
         images = Tensor::clipT(images, 0.0f, 1.0f);

@@ -1,4 +1,6 @@
 #include <iostream>
+#include <cuda_profiler_api.h>
+#include <nvtx3/nvToolsExt.h>
 #include <vector>
 #include <cmath>
 #include <string>
@@ -357,6 +359,30 @@ void numerical_gradient_test(
         << " | Failed: " << totalFailed << "\n";
 
     cout.precision(oldPrecision);
+}
+
+void benchAugment(const fulcrum::CPUTensor& batch,
+    const fulcrum::data::AugmentConfig& config)
+{
+    auto runBatch = [&] {
+        auto images = batch.toCUDA();
+        cudaDeviceSynchronize();  // Finish the initial upload before timing.
+
+        nvtxRangePushA("aug.total");
+        fulcrum::data::augment(images, config);
+        cudaDeviceSynchronize();
+        nvtxRangePop();
+        };
+
+    for (int i = 0; i < 10; ++i)
+        runBatch();
+
+    fulcrum::CPUTensor::setSeed(42);
+
+    cudaProfilerStart();
+    for (int i = 0; i < 100; ++i)
+        runBatch();
+    cudaProfilerStop();
 }
 
 int main()
@@ -1607,8 +1633,23 @@ int main()
             save_cnn_image(sample, 0, path);
         }
 
+        cout << "\n\nAugmentation efficiency nsight test\n\n";
 
-        cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
+        fulcrum::data::Dataset rps_train = fulcrum::data::make_dataset("D:/HaGRID/hagrid-classification-512p-no-gesture-150k", { "fist", "palm", "peace" }, true, 96);
+
+        fulcrum::data::DatasetSplits rps_splits = fulcrum::data::train_test_val_split(rps_train, 0.1f, 0.17f);
+
+        fulcrum::data::DataLoader rps_train_loader(rps_splits.train);
+        fulcrum::data::DataLoader rps_test_loader(rps_splits.test);
+        fulcrum::data::DataLoader rps_val_loader(rps_splits.val);
+
+        std::cerr << "Starting augmentation benchmark\n";
+        benchAugment(rps_train_loader[0].sample, { .brightness = { 0.60f, -0.15f, 0.15f }, .contrast = { 0.60f,  0.50f, 0.75f, 1.25f }, .rotation = { 0.40f, -70.0f, 70.0f }, .zoom = { 0.20f, 0.92f, 1.08f }, .shift = { 0.25f, -4.0f / 96.0f, 4.0f / 96.0f } });
+        std::cerr << "Finished augmentation benchmark\n";
+        return 0;
+
+
+        /*cout << "\n\nCUDA Cats vs Dogs dataset test\n\n";
 
         {
             vector<convStats> cv_pets = {

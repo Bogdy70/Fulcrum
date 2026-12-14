@@ -8,7 +8,6 @@
 #include <opencv2/imgproc.hpp>
 #include <opencv2/core/cuda.hpp>
 #include <fstream>
-
 namespace fulcrum::nn
 {
 	struct CNN_model;
