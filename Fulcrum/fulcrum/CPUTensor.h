@@ -80,5 +80,7 @@ namespace fulcrum
 		static void recursMapping(vector<int>& I, const vector<int>& shape, const vector<int>& stride, int idx, int dim);
 
 		//static CPUTensor theMax(const CPUTensor& A, int axis);
+
+		static CPUTensor inverse_matrix(const CPUTensor& M);
 	};
 }

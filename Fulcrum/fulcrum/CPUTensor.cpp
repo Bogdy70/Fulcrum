@@ -347,4 +347,24 @@ namespace fulcrum
 
 		return C;
 	}*/
+
+	CPUTensor CPUTensor::inverse_matrix(const CPUTensor& M)
+	{
+		if (M.dim() != 2 && M.shape[0] != 2 && M.shape[1] != 2)
+			throw runtime_error("Matrix must be a 2x2!");
+
+		float det = (M(0) * M(3)) - (M(1) * M(2));
+
+		if (!det)
+			throw runtime_error("Matrix cannot have an inverse!");
+
+		CPUTensor Inv(M.shape);
+
+		Inv(0) = (1.0f / det) * M(3);
+		Inv(1) = (-1.0f / det) * M(1);
+		Inv(2) = (-1.0f / det) * M(2);
+		Inv(3) = (1.0f / det) * M(0);
+
+		return Inv;
+	}
 }

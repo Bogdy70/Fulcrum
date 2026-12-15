@@ -1633,6 +1633,16 @@ int main()
             save_cnn_image(sample, 0, path);
         }
 
+        cout << "\n\nInverse matrix 2x2 test\n\n";
+
+        CPUTensor before_inverse({ 2, 2 });
+        before_inverse = vector<float>{ 1, 2, 3, 4 };
+        before_inverse.print();
+        cout << "\n";
+
+        CPUTensor inverse = CPUTensor::inverse_matrix(before_inverse);
+        inverse.print();
+
         /*cout << "\n\nAugmentation efficiency nsight test\n\n";
 
         //fulcrum::data::Dataset rps_train = fulcrum::data::make_dataset("D:/HaGRID/hagrid-classification-512p-no-gesture-150k", { "fist", "palm", "peace" }, true, 96);
