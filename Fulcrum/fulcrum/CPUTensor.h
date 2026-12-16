@@ -3,6 +3,7 @@
 #include <vector>
 #include <fulcrum/shared/Common.h>
 #include <string>
+#include <numbers>
 
 using namespace std;
 
@@ -83,4 +84,6 @@ namespace fulcrum
 
 		static CPUTensor inverse_matrix(const CPUTensor& M);
 	};
+
+	CPUTensor createRotationMatrix_inverse(const CPUTensor& center, float x_shift, float y_shift, float scale, float degrees);
 }

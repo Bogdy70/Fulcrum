@@ -350,7 +350,7 @@ namespace fulcrum
 
 	CPUTensor CPUTensor::inverse_matrix(const CPUTensor& M)
 	{
-		if (M.dim() != 2 && M.shape[0] != 2 && M.shape[1] != 2)
+		if (M.dim() != 2 || M.shape[0] != 2 || M.shape[1] != 2)
 			throw runtime_error("Matrix must be a 2x2!");
 
 		float det = (M(0) * M(3)) - (M(1) * M(2));
@@ -366,5 +366,35 @@ namespace fulcrum
 		Inv(3) = (1.0f / det) * M(0);
 
 		return Inv;
+	}
+
+	CPUTensor createRotationMatrix_inverse(const CPUTensor& center, float x_shift, float y_shift, float scale, float degrees)
+	{
+		if (center.dim() != 2 || center.getShape()[0] != 1 || center.getShape()[1] != 2)
+			throw runtime_error("Invalid center format!");
+
+		float radians = degrees * (numbers::pi / 180.0f);
+
+		float alpha = scale * cos(radians);
+		float beta = scale * sin(radians);
+
+		CPUTensor A({ 2, 2 });
+		A = vector<float>{ alpha, beta, -beta, alpha };
+
+		CPUTensor inverseA = CPUTensor::inverse_matrix(A);
+
+		CPUTensor inverseAffine({ 2, 3 });
+
+		float q0 = center(0) - (A(0) * center(0) + A(1) * center(1)) + x_shift;
+		float q1 = center(1) - (A(2) * center(0) + A(3) * center(1)) + y_shift;
+
+		inverseAffine(0) = inverseA(0);
+		inverseAffine(1) = inverseA(1);
+		inverseAffine(2) = -(inverseA(0) * q0 + inverseA(1) * q1);
+		inverseAffine(3) = inverseA(2);
+		inverseAffine(4) = inverseA(3);
+		inverseAffine(5) = -(inverseA(2) * q0 + inverseA(3) * q1);
+
+		return inverseAffine;
 	}
 }

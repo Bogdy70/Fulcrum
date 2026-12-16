@@ -661,7 +661,7 @@ namespace fulcrum::data
         int H = image.getShape()[2];
         int W = image.getShape()[3];
 
-        const cv::Point2f center((W - 1) / 2, (H - 1) / 2);
+        const cv::Point2f center((W - 1.0f) / 2, (H - 1.0f) / 2);
         cv::Mat rot_matrix = cv::getRotationMatrix2D(center, degrees, scale);
         rot_matrix.at<double>(0, 2) += x_fraction * W;
         rot_matrix.at<double>(1, 2) += y_fraction * H;
@@ -687,6 +687,8 @@ namespace fulcrum::data
         //nvtxRangePushA("aug.color");
 
         int batch = images.getShape()[0];
+        int N = images.getShape()[2];
+        int M = images.getShape()[3];
 
         Tensor finalb, finalc, finalg, finaln;
 
@@ -739,62 +741,65 @@ namespace fulcrum::data
             //images = images + values * mask;
         }
 
-        launch_augmentation(images, finalb, finalc, finalg, finaln, config.contrast.pivot);
-
         //cudaDeviceSynchronize();
         //nvtxRangePop();
+
+        CPUTensor vals_rot;
+        CPUTensor vals_shift_x;
+        CPUTensor vals_shift_y;
+        CPUTensor vals_zoom;
+        CPUTensor mask_rot, mask_shift, mask_zoom;
 
         if (config.rotation.percentage || config.shift.percentage || config.zoom.percentage)
         {
             //nvtxRangePushA("aug.geometry");
 
-            Tensor vals_rot = Tensor::zeros({ batch });
-            Tensor vals_shift_x = Tensor::zeros({ batch });
-            Tensor vals_shift_y = Tensor::zeros({ batch });
-            Tensor vals_zoom = Tensor::fill({ batch }, 1.0f);
-            Tensor mask_rot, mask_shift, mask_zoom;
-
             if (config.rotation.percentage)
             {
                 CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
-                mask_rot = create_mask(rand, config.rotation.percentage).toCUDA();
-                mask_rot.reshape({ batch });
-                vals_rot = Tensor::randomUniform({ batch }, config.rotation.min_degrees, config.rotation.max_degrees) * mask_rot;
+                mask_rot = create_mask(rand, config.rotation.percentage);
+                vals_rot = CPUTensor::randomUniform({ batch }, config.rotation.min_degrees, config.rotation.max_degrees);
             }
             if (config.shift.percentage)
             {
                 CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
-                mask_shift = create_mask(rand, config.shift.percentage).toCUDA();
-                mask_shift.reshape({ batch });
-                vals_shift_x = Tensor::randomUniform({ batch }, config.shift.min_fraction, config.shift.max_fraction) * mask_shift;
-                vals_shift_y = Tensor::randomUniform({ batch }, config.shift.min_fraction, config.shift.max_fraction) * mask_shift;
+                mask_shift = create_mask(rand, config.shift.percentage);
+                vals_shift_x = CPUTensor::randomUniform({ batch }, config.shift.min_fraction * M, config.shift.max_fraction * M);
+                vals_shift_y = CPUTensor::randomUniform({ batch }, config.shift.min_fraction * N, config.shift.max_fraction * N);
             }
             if (config.zoom.percentage)
             {
                 CPUTensor rand = CPUTensor::randomUniform({ batch }, 0.0f, 1.0f);
-                mask_zoom = create_mask(rand, config.zoom.percentage).toCUDA();
-                mask_zoom.reshape({ batch });
-                vals_zoom = (Tensor::randomUniform({ batch }, config.zoom.min_scale, config.zoom.max_scale) - 1.0f) * mask_zoom + 1.0f;
+                mask_zoom = create_mask(rand, config.zoom.percentage);
+                vals_zoom = CPUTensor::randomUniform({ batch }, config.zoom.min_scale, config.zoom.max_scale);
             }
-            CPUTensor images_cpu = images.toCPU();
-            CPUTensor rot_cpu = vals_rot.toCPU();
-            CPUTensor shift_cpu_x = vals_shift_x.toCPU();
-            CPUTensor shift_cpu_y = vals_shift_y.toCPU();
-            CPUTensor zoom_cpu = vals_zoom.toCPU();
-
-            for (int i = 0; i < batch; i++)
-            {
-                if (rot_cpu(i) || shift_cpu_x(i) || shift_cpu_y(i) || zoom_cpu(i) != 1.0f)
-                {
-                    warp_image(images_cpu, i, rot_cpu(i), zoom_cpu(i), shift_cpu_x(i), shift_cpu_y(i));
-                }
-            }
-
-            images = images_cpu.toCUDA();
-
+            
             //cudaDeviceSynchronize();
             //nvtxRangePop();
         }
+
+        CPUTensor rotationMatrices({ batch, 2, 3 });
+        CPUTensor center({ 1, 2 });
+        center = vector<float>{ (M - 1.0f) / 2, (N - 1.0f) / 2 };
+
+        for (int i = 0; i < batch; i++)
+        {
+            float shift_x = (config.shift.percentage && mask_shift(i)) ? vals_shift_x(i) : 0.0f;
+            float shift_y = (config.shift.percentage && mask_shift(i)) ? vals_shift_y(i) : 0.0f;
+            float zoom = (config.zoom.percentage && mask_zoom(i)) ? vals_zoom(i) : 1.0f;
+            float rot = (config.rotation.percentage && mask_rot(i)) ? vals_rot(i) : 0.0f;
+            CPUTensor rotationMatrix = createRotationMatrix_inverse(center, shift_x, shift_y, zoom, rot);
+
+            int image_idx = i * 6;
+            rotationMatrices(image_idx + 0) = rotationMatrix(0);
+            rotationMatrices(image_idx + 1) = rotationMatrix(1);
+            rotationMatrices(image_idx + 2) = rotationMatrix(2);
+            rotationMatrices(image_idx + 3) = rotationMatrix(3);
+            rotationMatrices(image_idx + 4) = rotationMatrix(4);
+            rotationMatrices(image_idx + 5) = rotationMatrix(5);
+        }
+
+        launch_augmentation(images, rotationMatrices.toCUDA(), finalb, finalc, finalg, finaln, config.contrast.pivot);
 
         images = Tensor::clipT(images, 0.0f, 1.0f);
 

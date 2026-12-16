@@ -191,5 +191,5 @@ namespace fulcrum
 		MaxPoolRes(vector<int>& shape) : vals(shape), idxs(shape, DataType::int32) {}
 	};
 
-	Tensor& launch_augmentation(Tensor& images, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot);
+	Tensor& launch_augmentation(Tensor& images, const Tensor& rotationMatrices, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot);
 }

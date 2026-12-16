@@ -3391,7 +3391,7 @@ namespace fulcrum
 		return (A > 0.0f) - (A < 0.0f);
 	}
 
-	__global__ void augmentKernel(float* res, const float* images, const float* bright, const float* contrast, const float* gain, const float* noise, int size, int channels, int N, int M, float pivot)
+	__global__ void augmentKernel(float* res, const float* images, const float* rotationMatrix, const float* bright, const float* contrast, const float* gain, const float* noise, int size, int channels, int N, int M, float pivot)
 	{
 		int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
@@ -3399,8 +3399,26 @@ namespace fulcrum
 		{
 			int image = idx / (channels * N * M);
 			int channel = idx / (N * M) % channels;
+			int row = idx / M % N;
+			int col = idx % M;
 
-			float pixel = images[idx];
+			int rotation_image_idx = image * 6;
+
+			float src_col = rotationMatrix[rotation_image_idx + 0] * col + rotationMatrix[rotation_image_idx + 1] * row + rotationMatrix[rotation_image_idx + 2];
+			float src_row = rotationMatrix[rotation_image_idx + 3] * col + rotationMatrix[rotation_image_idx + 4] * row + rotationMatrix[rotation_image_idx + 5];
+
+			int final_col = lroundf(src_col);
+			int final_row = lroundf(src_row);
+
+			if (final_col < 0 || final_col >= M || final_row < 0 || final_row >= N)
+			{
+				res[idx] = 0.0f;
+				return;
+			}
+
+			int new_idx = image * channels * N * M + channel * N * M + final_row * M + final_col;
+
+			float pixel = images[new_idx];
 
 			if (bright)
 				pixel += bright[image];
@@ -3409,17 +3427,26 @@ namespace fulcrum
 			if (gain)
 				pixel *= gain[image * channels + channel];
 			if (noise)
-				pixel += noise[idx];
+				pixel += noise[new_idx];
 
 			res[idx] = pixel;
 		}
 	}
 
-	Tensor& launch_augmentation(Tensor& images, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot)
+	/*__global__ void fuseRotationMatricesKernel(float* fused, int size, int channels, int N, int M, const float* rot_mask, const float* shift_mask_x, const float* shift_mask_y, const float* zoom_mask)
 	{
-		if (bright.size() == 0 && contrast.size() == 0 && gain.size() == 0 && noise.size() == 0)
-			return images;
+		int idx = blockIdx.x * blockDim.x + threadIdx.x;
 
+		if (idx < size)
+		{
+			int image = idx / (channels * N * M);
+
+			CPUTensor::createRotationMatrix_inverse()
+		}
+	}*/
+
+	Tensor& launch_augmentation(Tensor& images, const Tensor& rotationMatrices, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot)
+	{
 		Tensor res(images.getShape());
 
 		int channels = images.getShape()[1];
@@ -3429,7 +3456,7 @@ namespace fulcrum
 		int block = 256;
 		int grid = (images.size() + block - 1) / block;
 
-		augmentKernel << <grid, block >> > (res.getFloatData(), images.getFloatData(), bright.getFloatData(), contrast.getFloatData(), gain.getFloatData(), noise.getFloatData(), images.size(), channels, N, M, pivot);
+		augmentKernel << <grid, block >> > (res.getFloatData(), images.getFloatData(), rotationMatrices.getFloatData(), bright.getFloatData(), contrast.getFloatData(), gain.getFloatData(), noise.getFloatData(), images.size(), channels, N, M, pivot);
 
 		images = move(res);
 		return images;

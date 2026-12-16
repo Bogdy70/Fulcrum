@@ -1643,6 +1643,14 @@ int main()
         CPUTensor inverse = CPUTensor::inverse_matrix(before_inverse);
         inverse.print();
 
+        cout << "\n\nInverse affine matrix test\n\n";
+
+        CPUTensor center({ 1, 2 });
+        center = vector<float>{ 3, 2 };
+
+        CPUTensor reverseAffine = createRotationMatrix_inverse(center, 1.5f, -0.75f, 2.0f, 30.0f);
+        reverseAffine.print();
+
         /*cout << "\n\nAugmentation efficiency nsight test\n\n";
 
         //fulcrum::data::Dataset rps_train = fulcrum::data::make_dataset("D:/HaGRID/hagrid-classification-512p-no-gesture-150k", { "fist", "palm", "peace" }, true, 96);
