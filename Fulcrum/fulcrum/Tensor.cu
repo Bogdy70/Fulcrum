@@ -231,7 +231,7 @@ namespace fulcrum
 	Tensor Tensor::zeros(const vector<int>& shape, DataType dtype)
 	{
 		Tensor T(shape, dtype);
-		cudaMemset(T.data, 0, T.total * calcDataSize(dtype));
+		cudaMemsetAsync(T.data, 0, T.total * calcDataSize(dtype), nullptr);
 		return T;
 	}
 
@@ -2836,7 +2836,7 @@ namespace fulcrum
 
 			int grid = (A.total + block - 1) / block;
 
-			cudaMemset(C.getFloatData(), 0, sizeof(float));
+			cudaMemsetAsync(C.getFloatData(), 0, sizeof(float), nullptr);
 
 			sumallKernel << <grid, block, block * sizeof(float) >> > (C.getFloatData(), A.getFloatData(), A.total);
 
@@ -2970,26 +2970,44 @@ namespace fulcrum
 
 		if (axis == -1)
 		{
+			if (A.total == 0)
+				throw runtime_error("Argmax requires at least one element!");
+
+			const float* input = A.getFloatData();
+			Tensor res({ 1 });
+			float* output = res.getFloatData();
+
+			cudaMemPool_t pool = getMemoryPool();
+
 			int grid = (A.total + block - 1) / block;
 
-			MaxStats* C;
+			MaxStats* C = nullptr;
 
-			cudaMalloc(&C, grid * sizeof(MaxStats));
+			checkCuda(cudaMallocAsync(&C, grid * sizeof(MaxStats), pool, nullptr));
 
-			argmaxAllStartKernel << <grid, block, block * sizeof(MaxStats) >> > (C, A.getFloatData(), A.total);
+			argmaxAllStartKernel << <grid, block, block * sizeof(MaxStats) >> > (C, input, A.total);
 
 			cudaError_t error = cudaGetLastError();
 
 			if (error != cudaSuccess)
+			{
+				cudaFreeAsync(C, nullptr);
 				throw runtime_error(cudaGetErrorString(error));
+			}	
 
 			while (grid > 1)
 			{
 				int newGrid = (grid + block - 1) / block;
 
-				MaxStats* partial;
+				MaxStats* partial = nullptr;
 
-				cudaMalloc(&partial, newGrid * sizeof(MaxStats));
+				error = cudaMallocAsync(&partial, newGrid * sizeof(MaxStats), pool, nullptr);
+
+				if (error != cudaSuccess)
+				{
+					cudaFreeAsync(C, nullptr);
+					throw runtime_error(cudaGetErrorString(error));
+				}
 
 				argmaxAllNextKernel << <newGrid, block, block * sizeof(MaxStats) >> > (partial, C, grid);
 
@@ -2997,31 +3015,29 @@ namespace fulcrum
 
 				if (error != cudaSuccess)
 				{
-					cudaFree(partial);
-					cudaFree(C);
+					cudaFreeAsync(partial, nullptr);
+					cudaFreeAsync(C, nullptr);
 					throw runtime_error(cudaGetErrorString(error));
 				}
 
 				grid = newGrid;
 
-				cudaFree(C);
+				cudaFreeAsync(C, nullptr);
 
 				C = partial;
 			}
 
-			Tensor res({ 1 });
-
-			resultConversionKernel << <1, 1 >> > (res.getFloatData(), C);
+			resultConversionKernel << <1, 1 >> > (output, C);
 
 			error = cudaGetLastError();
 
 			if (error != cudaSuccess)
 			{
-				cudaFree(C);
+				cudaFreeAsync(C, nullptr);
 				throw runtime_error(cudaGetErrorString(error));
 			}
 
-			cudaFree(C);
+			cudaFreeAsync(C, nullptr);
 
 			return res;
 		}
@@ -3392,7 +3408,7 @@ namespace fulcrum
 	{
 		Tensor C(shape, dtype);
 
-		cudaMemcpy(C.data, data, total * calcDataSize(dtype), cudaMemcpyDeviceToDevice);
+		cudaMemcpyAsync(C.data, data, total * calcDataSize(dtype), cudaMemcpyDeviceToDevice, nullptr);
 
 		return C;
 	}
