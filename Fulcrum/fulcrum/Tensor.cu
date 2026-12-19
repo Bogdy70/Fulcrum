@@ -3490,18 +3490,6 @@ namespace fulcrum
 		}
 	}
 
-	/*__global__ void fuseRotationMatricesKernel(float* fused, int size, int channels, int N, int M, const float* rot_mask, const float* shift_mask_x, const float* shift_mask_y, const float* zoom_mask)
-	{
-		int idx = blockIdx.x * blockDim.x + threadIdx.x;
-
-		if (idx < size)
-		{
-			int image = idx / (channels * N * M);
-
-			CPUTensor::createRotationMatrix_inverse()
-		}
-	}*/
-
 	Tensor& launch_augmentation(Tensor& images, const Tensor& rotationMatrices, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot)
 	{
 		Tensor res(images.getShape());
@@ -3517,5 +3505,36 @@ namespace fulcrum
 
 		images = move(res);
 		return images;
+	}
+
+	__global__ void adamWeightsUpdateKernel(float* W, float* VdW, float* SdW, const float* dW, int size, float b1, float b2, float b1_c, float b2_c, float lr, float eps)
+	{
+		int idx = blockIdx.x * blockDim.x + threadIdx.x;
+
+		if (idx < size)
+		{
+			VdW[idx] = b1 * VdW[idx] + (1.0f - b1) * dW[idx];
+			SdW[idx] = b2 * SdW[idx] + (1.0f - b2) * (dW[idx] * dW[idx]);
+
+			W[idx] = W[idx] - lr * (VdW[idx] / b1_c) / (sqrt(SdW[idx] / b2_c) + eps);
+		}
+	}
+
+	void launch_adam_update(Tensor& W, Tensor& VdW, Tensor& SdW, const Tensor& dW, float beta1, float beta2, float beta1_correction, float beta2_correction, float lr, float epsilon)
+	{
+		int size = W.size();
+
+		if (VdW.size() != size || SdW.size() != size || dW.size() != size)
+			throw runtime_error("All 4 Tensors must have the same size!");
+
+		if (size == 0)
+			throw runtime_error("Tensor size cannot be 0!");
+
+		int block = 256;
+		int grid = (W.size() + block - 1) / block;
+
+		adamWeightsUpdateKernel << <grid, block >> > (W.getFloatData(), VdW.getFloatData(), SdW.getFloatData(), dW.getFloatData(), W.size(), beta1, beta2, beta1_correction, beta2_correction, lr, epsilon);
+
+		checkCuda(cudaGetLastError());
 	}
 }

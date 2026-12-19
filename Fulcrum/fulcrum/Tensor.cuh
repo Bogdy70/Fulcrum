@@ -193,4 +193,6 @@ namespace fulcrum
 	};
 
 	Tensor& launch_augmentation(Tensor& images, const Tensor& rotationMatrices, const Tensor& bright, const Tensor& contrast, const Tensor& gain, const Tensor& noise, float pivot);
+
+	void launch_adam_update(Tensor& W, Tensor& VdW, Tensor& SdW, const Tensor& dW, float beta1, float beta2, float beta1_correction, float beta2_correction, float lr, float epsilon);
 }
