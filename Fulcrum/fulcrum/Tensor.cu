@@ -1,9 +1,49 @@
 #include <fulcrum/Tensor.cuh>
 #include <fulcrum/CPUTensor.h>
-#include <stdexcept>
 
 namespace fulcrum
 {
+	namespace
+	{
+		void checkCuda(cudaError_t status)
+		{
+			if (status != cudaSuccess)
+				throw std::runtime_error(cudaGetErrorString(status));
+		}
+
+		cudaMemPool_t createMemoryPool()
+		{
+			int device = 0;
+			checkCuda(cudaGetDevice(&device));
+
+			cudaMemPoolProps props{};
+			props.allocType = cudaMemAllocationTypePinned;
+			props.location.type = cudaMemLocationTypeDevice;
+			props.location.id = device;
+
+			cudaMemPool_t pool{};
+			checkCuda(cudaMemPoolCreate(&pool, &props));
+
+			uint64_t bytes_retained = 256ull * 1024 * 1024;
+
+			cudaError_t status = cudaMemPoolSetAttribute(pool, cudaMemPoolAttrReleaseThreshold, &bytes_retained);
+
+			if (status != cudaSuccess)
+			{
+				cudaMemPoolDestroy(pool);
+				checkCuda(status);
+			}
+
+			return pool;
+		}
+
+		cudaMemPool_t getMemoryPool()
+		{
+			static const cudaMemPool_t pool = createMemoryPool();
+			return pool;
+		}
+	}
+
 	Tensor::Tensor() : data(nullptr), shape(), stride(), total(0), dtype(DataType::float32) {}
 
 	int Tensor::calculateTotal(const vector<int>& shape)
@@ -50,13 +90,14 @@ namespace fulcrum
 
 	Tensor::Tensor(const vector<int>& shape, DataType dtype) : data(nullptr), shape(shape), stride(calculateStride(shape)), total(calculateTotal(shape)), dtype(dtype)
 	{
-		cudaMalloc(&data, byteSize());
+		cudaMemPool_t pool = getMemoryPool();
+		checkCuda(cudaMallocAsync(&data, byteSize(), pool, nullptr));
 	}
 
 	Tensor::~Tensor()
 	{
 		if (data != nullptr)
-			cudaFree(data);
+			cudaFreeAsync(data, nullptr);
 	}
 
 	Tensor::Tensor(Tensor&& other) noexcept : data(other.data), shape(move(other.shape)), stride(move(other.stride)), total(other.total), dtype(other.dtype)
@@ -73,7 +114,7 @@ namespace fulcrum
 		if (this != &other)
 		{
 			if (data != nullptr)
-				cudaFree(data);
+				cudaFreeAsync(data, nullptr);
 
 			data = other.data;
 			shape = move(other.shape);

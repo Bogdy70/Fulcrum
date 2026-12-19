@@ -1,3 +1,11 @@
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+
+#include <nvtx3/nvtx3.hpp>
+#include <cuda_profiler_api.h>
+#include <utility>
+
 #include <fulcrum/nn/NN.h>
 #include <iostream>
 
@@ -493,8 +501,28 @@ namespace fulcrum::nn
         int counter = 0;
         bool snapshot = false;
 
+        bool profileStarted = false;
+
+        auto profilePhase = [](const char* name, auto&& work) -> decltype(auto)
+            {
+                nvtx3::scoped_range range{ name };
+                return work();
+            };
+
         for (int epoch = 0; epoch <= epochs; epoch++)
         {
+            if (epoch == 9)
+            {
+                cudaDeviceSynchronize();
+                cudaProfilerStart();
+                profileStarted = true;
+            }
+
+            const bool reporting = epoch % viewing_rate == 0 || epoch == epochs;
+            nvtx3::scoped_range epochRange{
+                reporting ? "rps.epoch.reporting" : "rps.epoch.normal"
+            };
+
             test_cost_sum = 0.0f;
             test_accuracy_sum = 0.0f;
             train_objective_sum = 0.0f;
@@ -503,7 +531,7 @@ namespace fulcrum::nn
 
             if (epoch > 0)
             {
-                for (auto [sample_cpu, label_cpu] : train_data)
+                /*for (auto [sample_cpu, label_cpu] : train_data)
                 {
                     Tensor sample = sample_cpu.toCUDA();
                     Tensor label = label_cpu.toCUDA();
@@ -530,11 +558,51 @@ namespace fulcrum::nn
 
                     Backward cnn_grads = conv_bckprop(train_frd_cache, model.params, label, model.cv_stats, model.mx_stats, model.activ, dropout, lambda_l1, lambda_l2);
                     adam(model.params, cnn_grads, model.state, lr, beta1, beta2, eps);
+                }*/
+
+                for (auto [sample_cpu, label_cpu] : train_data)
+                {
+                    auto [sample, label] = profilePhase("rps.upload", [&] {
+                        return std::pair{ sample_cpu.toCUDA(), label_cpu.toCUDA() };
+                        });
+
+                    if (augmentation)
+                        profilePhase("rps.augment", [&] { augment(sample, aug); });
+
+                    Forward train_frd_cache = profilePhase("rps.forward", [&] {
+                        return conv_frdpass(model.params, sample, model.cv_stats,
+                            model.mx_stats, model.activ, dropout);
+                        });
+
+                    if (reporting)
+                    {
+                        nvtx3::scoped_range range{ "rps.train_metrics" };
+                        cudaDeviceSynchronize();
+
+                        const int n = label.getShape()[1];
+                        const auto& pred = train_frd_cache.A[size(model.params.W) - 1];
+
+                        train_objective_sum += cost(label, pred, model.params, lambda_l1, lambda_l2) * n;
+                        train_cost_sum += cost(label, pred, model.params) * n;
+                        train_accuracy_sum += accuracy(label, pred) * n;
+                    }
+
+                    Backward cnn_grads = profilePhase("rps.backward", [&] {
+                        return conv_bckprop(train_frd_cache, model.params, label,
+                            model.cv_stats, model.mx_stats, model.activ,
+                            dropout, lambda_l1, lambda_l2);
+                        });
+
+                    profilePhase("rps.adam", [&] {
+                        adam(model.params, cnn_grads, model.state, lr, beta1, beta2, eps);
+                        });
                 }
             }
 
             if (epoch % viewing_rate == 0 || epoch == epochs || restore_best != 0 || early_stopping != 0)
             {
+                nvtx3::scoped_range validationRange{ "rps.validation" };
+
                 for (auto [sample_cpu, label_cpu] : test_data)
                 {
                     Tensor sample = sample_cpu.toCUDA();
@@ -608,7 +676,20 @@ namespace fulcrum::nn
                 if (epoch % viewing_rate == 0 || epoch == epochs)
                     cout << "Epoch: " << epoch << " || Train objective: " << train_objective_sum / total_train_nr << " || Train cost: " << train_cost_sum / total_train_nr << " || Test cost: " << test_cost_sum / total_test_nr << " || Train acc: " << train_accuracy_sum / total_train_nr * 100.0f << " % || Test acc: " << test_accuracy_sum / total_test_nr * 100.0f << " % || Time: " << time.count() << " sec\n";
             }
+
+            if (profileStarted)
+                cudaDeviceSynchronize();
+
+            if (epoch == 10)
+                break;  // Temporary for this test.
         }
+
+        if (profileStarted)
+        {
+            cudaDeviceSynchronize();
+            cudaProfilerStop();
+        }
+
         if ((restore_best != 0 || restore_meaningful != 0) && snapshot != 0)
         {
             model.params = move(best_params);

@@ -4,6 +4,7 @@
 #include <vector>
 #include <fulcrum/shared/Common.h>
 #include <variant>
+#include <stdexcept>
 
 using namespace std;
 

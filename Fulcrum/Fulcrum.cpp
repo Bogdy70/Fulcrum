@@ -389,6 +389,60 @@ int main()
 {
     try
     {
+        /*cout << "\n\nTraining nsight efficiency test\n\n";
+
+        std::cout << "\n";
+
+        fulcrum::data::Dataset load_rps_train = fulcrum::io::load_dataset(
+            "C:/Users/ASUS/Downloads/Fulcrum_save_tests/rps_dataset1.bin");
+
+        fulcrum::data::DatasetSplits rps_splits =
+            fulcrum::data::train_test_val_split(load_rps_train, 0.1f, 0.17f);
+
+        fulcrum::data::DataLoader rps_train_loader(rps_splits.train);
+        fulcrum::data::DataLoader rps_test_loader(rps_splits.test);
+        fulcrum::data::DataLoader rps_val_loader(rps_splits.val);
+
+        std::vector<fulcrum::nn::convStats> cv_rps = {
+            { 3, 16, 3, 2, 2, 1 },
+            { 16, 32, 3, 1, 1, 1 },
+            { 32, 64, 3, 1, 1, 1 }
+        };
+
+        std::vector<fulcrum::nn::MaxPoolStats> mx_rps(3, { 2, 2, 2, 0 });
+
+        fulcrum::nn::Parameters rps_parameters = fulcrum::nn::init_conv(
+            cv_rps, mx_rps, rps_train_loader[0].sample.toCUDA(), 3, "relu");
+
+        fulcrum::nn::CNN_model rps_model(rps_parameters, cv_rps, mx_rps, "relu");
+
+        std::cerr << "Starting RPS training profile\n";
+
+        fulcrum::nn::train_cnn(
+            rps_model,
+            rps_train_loader,
+            rps_val_loader,
+            0.001f,
+            110,
+            10,
+            {
+                .brightness = { 0.60f, -0.15f, 0.15f },
+                .contrast = { 0.60f, 0.50f, 0.75f, 1.25f },
+                .rotation = { 0.40f, -70.0f, 70.0f },
+                .zoom = { 0.20f, 0.92f, 1.08f },
+                .shift = { 0.25f, -4.0f / 96.0f, 4.0f / 96.0f }
+            },
+            true,
+            0.10f,
+            0.0f,
+            0.0f,
+            true
+        );
+
+        std::cerr << "Finished RPS training profile\n";
+        return 0;*/
+
+
         CPUTensor X_train_cat = loadMatrixBin("data/cat/X_train.bin", 12288, 209);
         CPUTensor y_train_cat = loadMatrixBin("data/cat/Y_train.bin", 1, 209);
 
